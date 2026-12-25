@@ -8,12 +8,13 @@ export const dynamic = "force-dynamic";
 const CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
 function generateAccessCode(): string {
-  const bytes = crypto.randomBytes(5);
-  let suffix = "";
-  for (let i = 0; i < 5; i++) {
-    suffix += CODE_CHARS[bytes[i] % CODE_CHARS.length];
+  // 8 caracteres criptograficamente aleatórios (32^8 ≈ 1,1 trilhão de combinações)
+  const bytes = crypto.randomBytes(8);
+  let raw = "";
+  for (let i = 0; i < 8; i++) {
+    raw += CODE_CHARS[bytes[i] % CODE_CHARS.length];
   }
-  return `SFC-${suffix}`;
+  return `SFC-${raw.slice(0, 4)}-${raw.slice(4, 8)}`;
 }
 
 export async function POST(request: Request) {

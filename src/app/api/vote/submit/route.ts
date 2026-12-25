@@ -11,7 +11,7 @@ export async function POST(request: Request) {
       votes?: Record<string, string[]>;
     };
 
-    const code = (body.code ?? "").trim().toUpperCase();
+    const code = (body.code ?? "").trim().toUpperCase().replace(/[^A-Z0-9]/g, "");
     const submittedVotes = body.votes ?? {};
 
     if (!code) {
@@ -34,7 +34,10 @@ export async function POST(request: Request) {
     }
 
     const voterRes = await db.execute({
-      sql: "SELECT id, player_id, player_name FROM voters WHERE edition_id = ? AND UPPER(access_code) = ? LIMIT 1",
+      sql: `SELECT id, player_id, player_name FROM voters
+            WHERE edition_id = ?
+              AND REPLACE(UPPER(access_code), '-', '') = ?
+            LIMIT 1`,
       args: [edition.id, code],
     });
     if (voterRes.rows.length === 0) {

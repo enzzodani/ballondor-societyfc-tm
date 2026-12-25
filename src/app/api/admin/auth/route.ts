@@ -7,8 +7,17 @@ import {
   verifyAdminPassword,
   verifyCeremonyPin,
 } from "@/lib/auth";
+import {
+  buildRateLimitKey,
+  checkRateLimit,
+  recordFailedAttempt,
+  resetRateLimit,
+} from "@/lib/rate-limit";
 
 export const dynamic = "force-dynamic";
+
+const AUTH_MAX_ATTEMPTS = 5;
+const AUTH_WINDOW_MS = 15 * 60 * 1000; // 15 minutos
 
 export async function GET() {
   const [admin, ceremony] = await Promise.all([
@@ -27,23 +36,39 @@ export async function POST(request: Request) {
     const role = body.role ?? "admin";
     const secret = body.secret ?? "";
 
+    const rlKey = buildRateLimitKey(`auth_${role}`, request);
+    const rl = await checkRateLimit(rlKey, AUTH_MAX_ATTEMPTS, AUTH_WINDOW_MS);
+    if (!rl.allowed) {
+      const mins = Math.ceil(rl.retryAfterSec / 60);
+      return NextResponse.json(
+        {
+          error: `Muitas tentativas incorretas. Aguarde ${mins} minuto(s) para tentar novamente.`,
+        },
+        { status: 429 }
+      );
+    }
+
     if (role === "ceremony") {
       if (!verifyCeremonyPin(secret)) {
+        await recordFailedAttempt(rlKey, AUTH_WINDOW_MS);
         return NextResponse.json(
           { error: "PIN da cerimônia incorreto." },
           { status: 401 }
         );
       }
+      await resetRateLimit(rlKey);
       await setRoleSession("ceremony");
       return NextResponse.json({ ok: true, role: "ceremony" });
     }
 
     if (!verifyAdminPassword(secret)) {
+      await recordFailedAttempt(rlKey, AUTH_WINDOW_MS);
       return NextResponse.json(
         { error: "Senha de administrador incorreta." },
         { status: 401 }
       );
     }
+    await resetRateLimit(rlKey);
     await setRoleSession("admin");
     return NextResponse.json({ ok: true, role: "admin" });
   } catch (err) {

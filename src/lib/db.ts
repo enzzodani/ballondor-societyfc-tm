@@ -105,6 +105,11 @@ const SCHEMA_STATEMENTS = [
   `CREATE INDEX IF NOT EXISTS idx_votes_edition_cat ON votes(edition_id, category_id)`,
   `CREATE INDEX IF NOT EXISTS idx_voters_edition ON voters(edition_id)`,
   `CREATE INDEX IF NOT EXISTS idx_eligible_cat ON eligible_players(category_id)`,
+  `CREATE TABLE IF NOT EXISTS rate_limits (
+    key TEXT PRIMARY KEY,
+    attempts INTEGER NOT NULL DEFAULT 0,
+    window_start INTEGER NOT NULL
+  )`,
 ];
 
 const DEFAULT_EDITION_ID = "ed_2026_2";

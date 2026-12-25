@@ -222,7 +222,7 @@ function VoteFlowContent() {
                 type="text"
                 value={codeInput}
                 onChange={(e) => setCodeInput(e.target.value.toUpperCase())}
-                placeholder="Ex: SFC-8K4P2"
+                placeholder="Ex: SFC-8K4P-2M9Q"
                 autoFocus
                 className="w-full rounded-xl border border-zinc-700 bg-zinc-950 px-4 py-3 text-center font-mono text-lg tracking-widest text-amber-200 placeholder:text-zinc-600 focus:border-amber-400 focus:outline-none"
               />

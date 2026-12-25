@@ -1,16 +1,42 @@
 import { NextResponse } from "next/server";
 import { ensureDb, getActiveEdition, getEditionCategories, getEditionPlayers } from "@/lib/db";
+import {
+  buildRateLimitKey,
+  checkRateLimit,
+  recordFailedAttempt,
+  resetRateLimit,
+} from "@/lib/rate-limit";
 
 export const dynamic = "force-dynamic";
+
+const LOOKUP_MAX_ATTEMPTS = 10;
+const LOOKUP_WINDOW_MS = 15 * 60 * 1000; // 15 minutos
+
+function normalizeCode(raw: string): string {
+  return raw.trim().toUpperCase().replace(/[^A-Z0-9]/g, "");
+}
 
 export async function POST(request: Request) {
   try {
     const body = (await request.json()) as { code?: string };
     const code = (body.code ?? "").trim().toUpperCase();
-    if (!code) {
+    const compactCode = normalizeCode(code);
+    if (!compactCode) {
       return NextResponse.json(
         { error: "Informe o seu código pessoal." },
         { status: 400 }
+      );
+    }
+
+    const rlKey = buildRateLimitKey("vote_lookup", request);
+    const rl = await checkRateLimit(rlKey, LOOKUP_MAX_ATTEMPTS, LOOKUP_WINDOW_MS);
+    if (!rl.allowed) {
+      const mins = Math.ceil(rl.retryAfterSec / 60);
+      return NextResponse.json(
+        {
+          error: `Muitas tentativas inválidas. Tente novamente em cerca de ${mins} minuto(s).`,
+        },
+        { status: 429 }
       );
     }
 
@@ -24,16 +50,22 @@ export async function POST(request: Request) {
     }
 
     const voterRes = await db.execute({
-      sql: "SELECT * FROM voters WHERE edition_id = ? AND UPPER(access_code) = ? LIMIT 1",
-      args: [edition.id, code],
+      sql: `SELECT * FROM voters
+            WHERE edition_id = ?
+              AND REPLACE(UPPER(access_code), '-', '') = ?
+            LIMIT 1`,
+      args: [edition.id, compactCode],
     });
 
     if (voterRes.rows.length === 0) {
+      await recordFailedAttempt(rlKey, LOOKUP_WINDOW_MS);
       return NextResponse.json(
         { error: "Código não encontrado. Confira com o organizador no WhatsApp." },
         { status: 404 }
       );
     }
+
+    await resetRateLimit(rlKey);
 
     const voterRow = voterRes.rows[0] as Record<string, unknown>;
     const voter = {
