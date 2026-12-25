@@ -107,13 +107,17 @@ export async function POST(request: Request) {
       eligMap.set(catId, set);
     }
 
+    const eligibleByMinGames = players.filter(
+      (p) => p.season_games >= edition.min_games_to_be_voted
+    );
+
     const votableCategories = categories
       .filter((c) => c.kind === "ranked")
       .map((cat) => {
         const customSet = eligMap.get(cat.id);
         let candidates = cat.use_all_players
-          ? players
-          : players.filter((p) => customSet?.has(p.player_id));
+          ? eligibleByMinGames
+          : eligibleByMinGames.filter((p) => customSet?.has(p.player_id));
 
         // Remove o próprio votante da lista quando autovoto não é permitido
         if (!cat.allow_self_vote) {

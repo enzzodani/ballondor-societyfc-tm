@@ -34,6 +34,7 @@ const SCHEMA_STATEMENTS = [
     season_name TEXT NOT NULL,
     status TEXT NOT NULL DEFAULT 'voting_open',
     voting_ends_at TEXT NOT NULL,
+    min_games_to_be_voted INTEGER NOT NULL DEFAULT 10,
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
   )`,
   `CREATE TABLE IF NOT EXISTS categories (
@@ -382,6 +383,14 @@ async function runMigrations(db: Client) {
   if (!hasGoalSound) {
     await db.execute("ALTER TABLE player_snapshots ADD COLUMN goal_sound_url TEXT");
   }
+
+  const edCols = await db.execute("PRAGMA table_info(editions)");
+  const hasMinGames = edCols.rows.some((r) => String(r.name) === "min_games_to_be_voted");
+  if (!hasMinGames) {
+    await db.execute(
+      "ALTER TABLE editions ADD COLUMN min_games_to_be_voted INTEGER NOT NULL DEFAULT 10"
+    );
+  }
 }
 
 export async function ensureDb(): Promise<Client> {
@@ -413,6 +422,7 @@ export function mapEdition(row: Record<string, unknown>): Edition {
     season_name: String(row.season_name),
     status: String(row.status) as EditionStatus,
     voting_ends_at: String(row.voting_ends_at),
+    min_games_to_be_voted: Number(row.min_games_to_be_voted ?? 10),
     created_at: String(row.created_at),
   };
 }

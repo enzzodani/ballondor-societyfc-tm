@@ -17,6 +17,7 @@ export interface Edition {
   season_name: string;
   status: EditionStatus;
   voting_ends_at: string; // ISO 8601
+  min_games_to_be_voted: number;
   created_at: string;
 }
 

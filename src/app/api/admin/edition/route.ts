@@ -24,6 +24,7 @@ export async function PATCH(request: Request) {
       subtitle?: string;
       status?: EditionStatus;
       voting_ends_at?: string;
+      min_games_to_be_voted?: number;
     };
 
     const db = await ensureDb();
@@ -48,11 +49,16 @@ export async function PATCH(request: Request) {
       nextDeadline = d.toISOString();
     }
 
+    const nextMinGames =
+      body.min_games_to_be_voted !== undefined
+        ? Math.max(0, Math.min(200, Math.floor(Number(body.min_games_to_be_voted))))
+        : edition.min_games_to_be_voted;
+
     await db.execute({
       sql: `UPDATE editions
-            SET title = ?, subtitle = ?, status = ?, voting_ends_at = ?
+            SET title = ?, subtitle = ?, status = ?, voting_ends_at = ?, min_games_to_be_voted = ?
             WHERE id = ?`,
-      args: [nextTitle, nextSubtitle, nextStatus, nextDeadline, edition.id],
+      args: [nextTitle, nextSubtitle, nextStatus, nextDeadline, nextMinGames, edition.id],
     });
 
     return NextResponse.json({ ok: true });

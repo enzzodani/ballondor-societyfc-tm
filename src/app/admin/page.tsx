@@ -77,12 +77,14 @@ export default function AdminPage() {
   const [eligSearch, setEligSearch] = useState("");
   const [onlyRookies, setOnlyRookies] = useState(false);
   const [onlyUnassignedOrigin, setOnlyUnassignedOrigin] = useState(false);
+  const [onlyMinGames, setOnlyMinGames] = useState(true);
 
   // Settings tab state
   const [titleInput, setTitleInput] = useState("");
   const [subtitleInput, setSubtitleInput] = useState("");
   const [statusInput, setStatusInput] = useState<EditionStatus>("voting_open");
   const [deadlineInput, setDeadlineInput] = useState("");
+  const [minGamesInput, setMinGamesInput] = useState(10);
 
   // New category form
   const [newCatName, setNewCatName] = useState("");
@@ -118,6 +120,7 @@ export default function AdminPage() {
       setSubtitleInput(json.edition.subtitle);
       setStatusInput(json.edition.status);
       setDeadlineInput(toDatetimeLocal(json.edition.voting_ends_at));
+      setMinGamesInput(json.edition.min_games_to_be_voted ?? 10);
     }
   }, []);
 
@@ -311,6 +314,7 @@ export default function AdminPage() {
           subtitle: subtitleInput,
           status: statusInput,
           voting_ends_at: deadlineInput ? new Date(deadlineInput).toISOString() : undefined,
+          min_games_to_be_voted: minGamesInput,
         }),
       });
       if (res.ok) {
@@ -453,14 +457,19 @@ export default function AdminPage() {
     });
   }, [data, voterSearch, voterFilter]);
 
+  const minGamesRequired = data?.edition.min_games_to_be_voted ?? 10;
+
   const unassignedOriginCount = useMemo(() => {
     if (!casaCat || !estrangeiroCat) return 0;
     const casaSet = new Set(data?.eligibility[casaCat.id] ?? []);
     const estSet = new Set(data?.eligibility[estrangeiroCat.id] ?? []);
     return (data?.players ?? []).filter(
-      (p) => !casaSet.has(p.player_id) && !estSet.has(p.player_id)
+      (p) =>
+        (!onlyMinGames || p.season_games >= minGamesRequired) &&
+        !casaSet.has(p.player_id) &&
+        !estSet.has(p.player_id)
     ).length;
-  }, [data, casaCat, estrangeiroCat]);
+  }, [data, casaCat, estrangeiroCat, onlyMinGames, minGamesRequired]);
 
   const filteredPlayers = useMemo(() => {
     const q = eligSearch.trim().toLowerCase();
@@ -470,6 +479,7 @@ export default function AdminPage() {
       : null;
 
     return (data?.players ?? []).filter((p) => {
+      if (onlyMinGames && p.season_games < minGamesRequired) return false;
       if (onlyRookies && p.prior_games > 0) return false;
       if (
         onlyUnassignedOrigin &&
@@ -482,7 +492,16 @@ export default function AdminPage() {
       if (q && !p.name.toLowerCase().includes(q)) return false;
       return true;
     });
-  }, [data, eligSearch, onlyRookies, onlyUnassignedOrigin, casaCat, estrangeiroCat]);
+  }, [
+    data,
+    eligSearch,
+    onlyRookies,
+    onlyUnassignedOrigin,
+    onlyMinGames,
+    minGamesRequired,
+    casaCat,
+    estrangeiroCat,
+  ]);
 
   // Tela de Login Admin
   if (authed === false) {
@@ -792,6 +811,16 @@ export default function AdminPage() {
                   className="w-full rounded-xl border border-zinc-800 bg-zinc-950 py-2.5 pl-10 pr-4 text-sm text-zinc-100 focus:border-amber-400/60 focus:outline-none"
                 />
               </div>
+              <button
+                onClick={() => setOnlyMinGames((v) => !v)}
+                className={`shrink-0 rounded-full px-4 py-2 text-xs font-semibold border transition ${
+                  onlyMinGames
+                    ? "bg-[#2563eb]/20 text-[#60a5fa] border-[#3b82f6]/45"
+                    : "bg-zinc-900 text-zinc-400 border-zinc-800 hover:text-zinc-200"
+                }`}
+              >
+                Aptos (≥ {minGamesRequired} jogos)
+              </button>
               {hasOriginPair && (
                 <button
                   onClick={() => setOnlyUnassignedOrigin((v) => !v)}
@@ -888,7 +917,17 @@ export default function AdminPage() {
                               </span>
                             )}
                           </td>
-                          {hasOriginPair && (
+                          <button
+                onClick={() => setOnlyMinGames((v) => !v)}
+                className={`shrink-0 rounded-full px-4 py-2 text-xs font-semibold border transition ${
+                  onlyMinGames
+                    ? "bg-[#2563eb]/20 text-[#60a5fa] border-[#3b82f6]/45"
+                    : "bg-zinc-900 text-zinc-400 border-zinc-800 hover:text-zinc-200"
+                }`}
+              >
+                Aptos (≥ {minGamesRequired} jogos)
+              </button>
+              {hasOriginPair && (
                             <td className="px-3 py-3 text-center">
                               <div className="inline-flex rounded-lg border border-[#222e42] bg-[#0b1017] p-0.5">
                                 {[
@@ -1018,6 +1057,22 @@ export default function AdminPage() {
                     onChange={(e) => setDeadlineInput(e.target.value)}
                     className="w-full rounded-xl border border-zinc-700 bg-zinc-950 px-3.5 py-2.5 text-sm text-zinc-100"
                   />
+                </div>
+                <div>
+                  <label className="block text-xs text-zinc-400 mb-1">
+                    Mínimo de jogos na temporada para poder ser votado
+                  </label>
+                  <input
+                    type="number"
+                    min={0}
+                    max={200}
+                    value={minGamesInput}
+                    onChange={(e) => setMinGamesInput(Number(e.target.value))}
+                    className="w-full rounded-xl border border-zinc-700 bg-zinc-950 px-3.5 py-2.5 text-sm text-zinc-100"
+                  />
+                  <p className="text-[11px] text-zinc-500 mt-1">
+                    Atletas com menos de {minGamesInput} jogos em {data.edition.season_name} não aparecem como opção em nenhuma categoria votada.
+                  </p>
                 </div>
               </div>
 

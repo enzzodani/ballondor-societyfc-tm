@@ -59,12 +59,17 @@ export async function POST(request: Request) {
       }),
     ]);
 
-    const allPlayerIds = new Set(players.map((p) => p.player_id));
+    const qualifiedPlayers = players.filter(
+      (p) => p.season_games >= edition.min_games_to_be_voted
+    );
+    const allPlayerIds = new Set(qualifiedPlayers.map((p) => p.player_id));
     const eligMap = new Map<string, Set<string>>();
     for (const r of eligRes.rows) {
       const catId = String(r.category_id);
+      const pid = String(r.player_id);
+      if (!allPlayerIds.has(pid)) continue;
       const set = eligMap.get(catId) ?? new Set<string>();
-      set.add(String(r.player_id));
+      set.add(pid);
       eligMap.set(catId, set);
     }
 
