@@ -31,6 +31,7 @@ export async function syncPlayersFromAppFut(
       player_id: String(p.id),
       name: String(p.name),
       icon: p.icon ? String(p.icon) : null,
+      goal_sound_url: p.goal_sound_url ? String(p.goal_sound_url) : null,
       rating: Number(p.rating ?? 0),
       created_at: p.created_at ? String(p.created_at) : null,
       first_session_date: p.first_session_date ? String(p.first_session_date) : null,
@@ -78,14 +79,14 @@ export async function syncPlayersFromAppFut(
     return all;
   }
 
-  type DbPlayer = { id: string; name: string; icon: string | null; rating: number | null; created_at: string | null };
+  type DbPlayer = { id: string; name: string; icon: string | null; goal_sound_url: string | null; rating: number | null; created_at: string | null };
   type DbSession = { id: string; season_id: string | null; session_date: string | null };
   type DbMatch = { id: string; session_id: string; score_red: number | null; score_white: number | null };
   type DbLineup = { match_id: string; player_id: string; team: string; is_goalkeeper: boolean | null };
   type DbEvent = { match_id: string; event_type: string; player_id: string | null; assist_player_id: string | null };
 
   const [players, sessions, matches, lineups, events] = await Promise.all([
-    fetchAll<DbPlayer>("players", "id, name, icon, rating, created_at"),
+    fetchAll<DbPlayer>("players", "id, name, icon, goal_sound_url, rating, created_at"),
     fetchAll<DbSession>("sessions", "id, season_id, session_date"),
     fetchAll<DbMatch>("matches", "id, session_id, score_red, score_white"),
     fetchAll<DbLineup>("match_lineups", "match_id, player_id, team, is_goalkeeper"),
@@ -206,6 +207,7 @@ export async function syncPlayersFromAppFut(
       player_id: p.id,
       name: p.name,
       icon: p.icon ?? null,
+      goal_sound_url: p.goal_sound_url ?? null,
       rating: Number(p.rating ?? 0),
       created_at: p.created_at ?? null,
       first_session_date: acc.first_session_date,
@@ -233,15 +235,16 @@ async function saveSnapshots(editionId: string, snapshots: PlayerSnapshot[]) {
     { sql: "DELETE FROM player_snapshots WHERE edition_id = ?", args: [editionId] },
     ...snapshots.map((p) => ({
       sql: `INSERT INTO player_snapshots (
-              edition_id, player_id, name, icon, rating, created_at, first_session_date,
+              edition_id, player_id, name, icon, goal_sound_url, rating, created_at, first_session_date,
               prior_sessions, prior_games, season_sessions, season_games,
               wins, draws, losses, goals, assists, gk_games, clean_sheets
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       args: [
         editionId,
         p.player_id,
         p.name,
         p.icon,
+        p.goal_sound_url,
         p.rating,
         p.created_at,
         p.first_session_date,

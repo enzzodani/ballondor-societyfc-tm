@@ -58,6 +58,7 @@ const SCHEMA_STATEMENTS = [
     player_id TEXT NOT NULL,
     name TEXT NOT NULL,
     icon TEXT,
+    goal_sound_url TEXT,
     rating REAL NOT NULL DEFAULT 0,
     created_at TEXT,
     first_session_date TEXT,
@@ -278,6 +279,7 @@ async function seedIfNeeded(db: Client) {
         id: string;
         name: string;
         icon: string | null;
+        goal_sound_url?: string | null;
         rating: number | string;
         created_at: string | null;
         first_session_date: string | null;
@@ -297,15 +299,16 @@ async function seedIfNeeded(db: Client) {
 
     const stmts = raw.players.map((p) => ({
       sql: `INSERT OR REPLACE INTO player_snapshots (
-              edition_id, player_id, name, icon, rating, created_at, first_session_date,
+              edition_id, player_id, name, icon, goal_sound_url, rating, created_at, first_session_date,
               prior_sessions, prior_games, season_sessions, season_games,
               wins, draws, losses, goals, assists, gk_games, clean_sheets
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       args: [
         DEFAULT_EDITION_ID,
         p.id,
         p.name,
         p.icon ?? null,
+        p.goal_sound_url ?? null,
         Number(p.rating ?? 0),
         p.created_at ?? null,
         p.first_session_date ?? null,
@@ -342,6 +345,12 @@ async function runMigrations(db: Client) {
     await db.execute(
       "UPDATE categories SET ceremony_top_n = 3 WHERE kind = 'auto_stat'"
     );
+  }
+
+  const snapCols = await db.execute("PRAGMA table_info(player_snapshots)");
+  const hasGoalSound = snapCols.rows.some((r) => String(r.name) === "goal_sound_url");
+  if (!hasGoalSound) {
+    await db.execute("ALTER TABLE player_snapshots ADD COLUMN goal_sound_url TEXT");
   }
 }
 
@@ -419,6 +428,7 @@ export function mapPlayerSnapshot(row: Record<string, unknown>): PlayerSnapshot 
     player_id: String(row.player_id),
     name: String(row.name),
     icon: row.icon ? String(row.icon) : null,
+    goal_sound_url: row.goal_sound_url ? String(row.goal_sound_url) : null,
     rating: Number(row.rating ?? 0),
     created_at: row.created_at ? String(row.created_at) : null,
     first_session_date: row.first_session_date ? String(row.first_session_date) : null,

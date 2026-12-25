@@ -21,7 +21,8 @@
       "goals": 79,
       "assists": 102,
       "gk_games": 0,
-      "clean_sheets": 0
+      "clean_sheets": 0,
+      "goal_sound_url": "dictator.mp3"
     },
     {
       "id": "a1a79e4c-3099-4188-9dbd-a290873c0830",
@@ -40,7 +41,8 @@
       "goals": 93,
       "assists": 76,
       "gk_games": 1,
-      "clean_sheets": 0
+      "clean_sheets": 0,
+      "goal_sound_url": "toma_dormindo_67.mp3,quero_todos.mp3,farmo_aura.mp3,yan_yeah.mp3,sai_todo_mundo.mp3"
     },
     {
       "id": "b9a66a69-73ec-4d38-bbf9-9fe32bd14682",
@@ -59,7 +61,8 @@
       "goals": 75,
       "assists": 71,
       "gk_games": 13,
-      "clean_sheets": 2
+      "clean_sheets": 2,
+      "goal_sound_url": "gol_fox_sport.mp3"
     },
     {
       "id": "84f01fd0-a04f-467e-b4f2-45d7fb85cc09",
@@ -78,7 +81,8 @@
       "goals": 76,
       "assists": 42,
       "gk_games": 2,
-      "clean_sheets": 0
+      "clean_sheets": 0,
+      "goal_sound_url": "sai_todo_mundo.mp3"
     },
     {
       "id": "5393c77e-adbf-45d1-b536-53a409b041d9",
@@ -97,7 +101,8 @@
       "goals": 57,
       "assists": 54,
       "gk_games": 8,
-      "clean_sheets": 3
+      "clean_sheets": 3,
+      "goal_sound_url": "paysandu.mp3,zapzap.mp3,flamengoogogo.mp3"
     },
     {
       "id": "771aa51d-7aff-470e-8208-273da4e7145a",
@@ -116,7 +121,8 @@
       "goals": 63,
       "assists": 37,
       "gk_games": 6,
-      "clean_sheets": 0
+      "clean_sheets": 0,
+      "goal_sound_url": null
     },
     {
       "id": "222d2489-ef6a-4c3b-8a2d-9fbb083f3513",
@@ -135,7 +141,8 @@
       "goals": 64,
       "assists": 33,
       "gk_games": 5,
-      "clean_sheets": 0
+      "clean_sheets": 0,
+      "goal_sound_url": null
     },
     {
       "id": "ce945e28-d747-48f1-ad11-fe8600003f32",
@@ -154,7 +161,8 @@
       "goals": 53,
       "assists": 31,
       "gk_games": 3,
-      "clean_sheets": 2
+      "clean_sheets": 2,
+      "goal_sound_url": null
     },
     {
       "id": "6c9ef782-04f4-4011-b778-5fc320e179aa",
@@ -173,7 +181,8 @@
       "goals": 37,
       "assists": 44,
       "gk_games": 4,
-      "clean_sheets": 1
+      "clean_sheets": 1,
+      "goal_sound_url": null
     },
     {
       "id": "7d1e92a8-8d2b-474e-8cf0-ceac8d14810a",
@@ -192,7 +201,8 @@
       "goals": 41,
       "assists": 35,
       "gk_games": 1,
-      "clean_sheets": 1
+      "clean_sheets": 1,
+      "goal_sound_url": null
     },
     {
       "id": "7a781dd8-3bb5-4676-81d0-1d532ea68f90",
@@ -211,7 +221,8 @@
       "goals": 39,
       "assists": 27,
       "gk_games": 0,
-      "clean_sheets": 0
+      "clean_sheets": 0,
+      "goal_sound_url": "siuuuuu.mp3"
     },
     {
       "id": "bcd00167-c839-454f-9a8b-929d89f40137",
@@ -230,7 +241,8 @@
       "goals": 33,
       "assists": 26,
       "gk_games": 3,
-      "clean_sheets": 0
+      "clean_sheets": 0,
+      "goal_sound_url": null
     },
     {
       "id": "13ff3070-8266-4d1e-a09e-9ee6ce91f227",
@@ -249,7 +261,8 @@
       "goals": 40,
       "assists": 18,
       "gk_games": 3,
-      "clean_sheets": 1
+      "clean_sheets": 1,
+      "goal_sound_url": null
     },
     {
       "id": "82b99b86-7c2b-4492-b37a-b0a692f1728b",
@@ -268,7 +281,8 @@
       "goals": 20,
       "assists": 37,
       "gk_games": 14,
-      "clean_sheets": 1
+      "clean_sheets": 1,
+      "goal_sound_url": null
     },
     {
       "id": "ae757ed3-1462-4950-ba2d-12f18a41bfa2",
@@ -287,7 +301,8 @@
       "goals": 37,
       "assists": 13,
       "gk_games": 3,
-      "clean_sheets": 0
+      "clean_sheets": 0,
+      "goal_sound_url": null
     },
     {
       "id": "e475a229-b5c0-4aef-be3c-52b80ea1e99d",
@@ -306,7 +321,8 @@
       "goals": 27,
       "assists": 21,
       "gk_games": 8,
-      "clean_sheets": 2
+      "clean_sheets": 2,
+      "goal_sound_url": null
     },
     {
       "id": "434c8680-98ae-4be9-b28e-6c626721cc44",
@@ -325,7 +341,8 @@
       "goals": 30,
       "assists": 13,
       "gk_games": 5,
-      "clean_sheets": 1
+      "clean_sheets": 1,
+      "goal_sound_url": "hino_vasco.mp3"
     },
     {
       "id": "232c4835-04ad-4b75-889a-e88da36eb319",
@@ -344,7 +361,8 @@
       "goals": 30,
       "assists": 11,
       "gk_games": 0,
-      "clean_sheets": 0
+      "clean_sheets": 0,
+      "goal_sound_url": null
     },
     {
       "id": "03ff97ee-15d1-4e4d-bf80-938879735f32",
@@ -363,7 +381,8 @@
       "goals": 22,
       "assists": 15,
       "gk_games": 0,
-      "clean_sheets": 0
+      "clean_sheets": 0,
+      "goal_sound_url": null
     },
     {
       "id": "a31e5c9b-2b49-4b5a-bf98-eefaa9c8e9f0",
@@ -382,7 +401,8 @@
       "goals": 22,
       "assists": 12,
       "gk_games": 0,
-      "clean_sheets": 0
+      "clean_sheets": 0,
+      "goal_sound_url": null
     },
     {
       "id": "669f3ed2-8b76-47e9-bbcd-e4e51b0e3b2a",
@@ -401,7 +421,8 @@
       "goals": 12,
       "assists": 11,
       "gk_games": 0,
-      "clean_sheets": 0
+      "clean_sheets": 0,
+      "goal_sound_url": null
     },
     {
       "id": "485285e8-8398-40eb-90e7-16a8c0598701",
@@ -420,7 +441,8 @@
       "goals": 10,
       "assists": 10,
       "gk_games": 0,
-      "clean_sheets": 0
+      "clean_sheets": 0,
+      "goal_sound_url": "ratinho.mp3,paysandu.mp3"
     },
     {
       "id": "32a2e420-09c1-4a48-a148-eff5e255aa19",
@@ -439,7 +461,8 @@
       "goals": 4,
       "assists": 12,
       "gk_games": 0,
-      "clean_sheets": 0
+      "clean_sheets": 0,
+      "goal_sound_url": "arroganti_montagem.mp3"
     },
     {
       "id": "f35c661f-5d01-48e7-b798-16ee2d32d24c",
@@ -458,7 +481,8 @@
       "goals": 8,
       "assists": 8,
       "gk_games": 1,
-      "clean_sheets": 0
+      "clean_sheets": 0,
+      "goal_sound_url": null
     },
     {
       "id": "a308919e-a8f3-4665-85ff-1f167028b188",
@@ -477,7 +501,8 @@
       "goals": 9,
       "assists": 6,
       "gk_games": 0,
-      "clean_sheets": 0
+      "clean_sheets": 0,
+      "goal_sound_url": null
     },
     {
       "id": "36035f68-7b99-4a16-8495-8fa1c23b02da",
@@ -496,7 +521,8 @@
       "goals": 7,
       "assists": 4,
       "gk_games": 0,
-      "clean_sheets": 0
+      "clean_sheets": 0,
+      "goal_sound_url": null
     },
     {
       "id": "0600b971-44fc-476b-b658-6fd78054406f",
@@ -515,7 +541,8 @@
       "goals": 7,
       "assists": 4,
       "gk_games": 0,
-      "clean_sheets": 0
+      "clean_sheets": 0,
+      "goal_sound_url": null
     },
     {
       "id": "ef284f05-8d12-44d3-a548-faa1daf6f1b1",
@@ -534,7 +561,8 @@
       "goals": 4,
       "assists": 6,
       "gk_games": 0,
-      "clean_sheets": 0
+      "clean_sheets": 0,
+      "goal_sound_url": null
     },
     {
       "id": "5bb8f7af-0ed7-4576-9fdc-6c0d526cc2a8",
@@ -553,7 +581,8 @@
       "goals": 7,
       "assists": 2,
       "gk_games": 3,
-      "clean_sheets": 0
+      "clean_sheets": 0,
+      "goal_sound_url": null
     },
     {
       "id": "150b5c2c-f503-423e-8a3b-52e806d6b8df",
@@ -572,7 +601,8 @@
       "goals": 5,
       "assists": 4,
       "gk_games": 0,
-      "clean_sheets": 0
+      "clean_sheets": 0,
+      "goal_sound_url": null
     },
     {
       "id": "bebbb834-8767-4203-a33a-6be36ed90846",
@@ -591,7 +621,8 @@
       "goals": 6,
       "assists": 2,
       "gk_games": 0,
-      "clean_sheets": 0
+      "clean_sheets": 0,
+      "goal_sound_url": null
     },
     {
       "id": "608ed2ee-f136-4f9f-b09c-1c611950cf60",
@@ -610,7 +641,8 @@
       "goals": 6,
       "assists": 2,
       "gk_games": 0,
-      "clean_sheets": 0
+      "clean_sheets": 0,
+      "goal_sound_url": null
     },
     {
       "id": "6d3d6fc9-139d-46f6-bf46-c5a57c5b1266",
@@ -629,7 +661,8 @@
       "goals": 2,
       "assists": 6,
       "gk_games": 0,
-      "clean_sheets": 0
+      "clean_sheets": 0,
+      "goal_sound_url": null
     },
     {
       "id": "ceed49d8-5daa-478e-b811-718582610c19",
@@ -648,7 +681,8 @@
       "goals": 6,
       "assists": 0,
       "gk_games": 7,
-      "clean_sheets": 1
+      "clean_sheets": 1,
+      "goal_sound_url": null
     },
     {
       "id": "8fcded95-0542-4111-90ec-0ddfc36bc62c",
@@ -667,7 +701,8 @@
       "goals": 4,
       "assists": 2,
       "gk_games": 0,
-      "clean_sheets": 0
+      "clean_sheets": 0,
+      "goal_sound_url": null
     },
     {
       "id": "668bb280-f3c4-4474-850b-f7a674c9507c",
@@ -686,7 +721,8 @@
       "goals": 6,
       "assists": 0,
       "gk_games": 0,
-      "clean_sheets": 0
+      "clean_sheets": 0,
+      "goal_sound_url": null
     },
     {
       "id": "fff9d863-8f65-43c1-aa4c-0863df718773",
@@ -705,7 +741,8 @@
       "goals": 2,
       "assists": 3,
       "gk_games": 0,
-      "clean_sheets": 0
+      "clean_sheets": 0,
+      "goal_sound_url": null
     },
     {
       "id": "84650822-7db9-4a7b-8bf6-a15dc85bedde",
@@ -724,7 +761,8 @@
       "goals": 3,
       "assists": 2,
       "gk_games": 0,
-      "clean_sheets": 0
+      "clean_sheets": 0,
+      "goal_sound_url": null
     },
     {
       "id": "bfe9b4c7-cc58-4eb5-a223-c369646d56ec",
@@ -743,7 +781,8 @@
       "goals": 3,
       "assists": 1,
       "gk_games": 2,
-      "clean_sheets": 1
+      "clean_sheets": 1,
+      "goal_sound_url": null
     },
     {
       "id": "acfc5491-aedc-4a20-8f63-f5beb466e165",
@@ -762,7 +801,8 @@
       "goals": 0,
       "assists": 4,
       "gk_games": 0,
-      "clean_sheets": 0
+      "clean_sheets": 0,
+      "goal_sound_url": null
     },
     {
       "id": "5d759398-49c2-4bc0-983f-652fc369f539",
@@ -781,7 +821,8 @@
       "goals": 1,
       "assists": 2,
       "gk_games": 1,
-      "clean_sheets": 0
+      "clean_sheets": 0,
+      "goal_sound_url": null
     },
     {
       "id": "eee77632-023c-4664-8639-62a1242d458e",
@@ -800,7 +841,8 @@
       "goals": 0,
       "assists": 1,
       "gk_games": 0,
-      "clean_sheets": 0
+      "clean_sheets": 0,
+      "goal_sound_url": null
     },
     {
       "id": "3e85651c-53b3-4e2e-9579-db38f0304524",
@@ -819,7 +861,8 @@
       "goals": 0,
       "assists": 1,
       "gk_games": 0,
-      "clean_sheets": 0
+      "clean_sheets": 0,
+      "goal_sound_url": null
     },
     {
       "id": "e95c758c-80a9-4fcb-a82f-ab1170d81705",
@@ -838,7 +881,8 @@
       "goals": 0,
       "assists": 1,
       "gk_games": 0,
-      "clean_sheets": 0
+      "clean_sheets": 0,
+      "goal_sound_url": null
     },
     {
       "id": "6ef076c5-6765-4aed-ab23-3bd313f25a6a",
@@ -857,7 +901,8 @@
       "goals": 0,
       "assists": 0,
       "gk_games": 0,
-      "clean_sheets": 0
+      "clean_sheets": 0,
+      "goal_sound_url": null
     },
     {
       "id": "dedb3856-3414-43d6-b264-5492701050b1",
@@ -876,7 +921,8 @@
       "goals": 0,
       "assists": 0,
       "gk_games": 0,
-      "clean_sheets": 0
+      "clean_sheets": 0,
+      "goal_sound_url": null
     },
     {
       "id": "bc5c5118-e5e9-4b35-9a9f-aee9b803c06d",
@@ -895,7 +941,8 @@
       "goals": 0,
       "assists": 0,
       "gk_games": 0,
-      "clean_sheets": 0
+      "clean_sheets": 0,
+      "goal_sound_url": null
     },
     {
       "id": "9c672122-53b2-421f-ac2e-df76fe0b4b6c",
@@ -914,7 +961,8 @@
       "goals": 0,
       "assists": 0,
       "gk_games": 0,
-      "clean_sheets": 0
+      "clean_sheets": 0,
+      "goal_sound_url": null
     },
     {
       "id": "d435b79e-11f5-488d-a801-8da7828b172b",
@@ -933,7 +981,8 @@
       "goals": 0,
       "assists": 0,
       "gk_games": 0,
-      "clean_sheets": 0
+      "clean_sheets": 0,
+      "goal_sound_url": null
     }
   ]
 }

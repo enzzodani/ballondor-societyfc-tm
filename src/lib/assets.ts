@@ -21,6 +21,27 @@ export function resolvePlayerIconSrc(icon?: string | null): string | null {
   return null;
 }
 
+export function resolveGoalSoundSrc(goalSoundUrl?: string | null): string {
+  if (!goalSoundUrl || !goalSoundUrl.trim()) {
+    return "/assets/audio/default_goal.mp3";
+  }
+  const options = goalSoundUrl
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
+  if (options.length === 0) {
+    return "/assets/audio/default_goal.mp3";
+  }
+  const chosen = options[Math.floor(Math.random() * options.length)];
+  if (chosen.startsWith("http://") || chosen.startsWith("https://") || chosen.startsWith("/")) {
+    return chosen;
+  }
+  if (chosen.startsWith("assets/")) {
+    return `/${chosen}`;
+  }
+  return `/assets/audio/${chosen}`;
+}
+
 export function getCategoryBadgeSrc(slug: string): string {
   switch (slug) {
     case "ballon-dor":

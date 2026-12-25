@@ -42,6 +42,7 @@ export interface PlayerSnapshot {
   player_id: string;
   name: string;
   icon: string | null;
+  goal_sound_url: string | null;
   rating: number;
   created_at: string | null;
   first_session_date: string | null;
@@ -75,6 +76,7 @@ export interface RankedStanding {
   player_id: string;
   name: string;
   icon: string | null;
+  goal_sound_url?: string | null;
   points: number;
   first_place_votes: number;
   second_place_votes: number;
