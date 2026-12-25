@@ -5,9 +5,11 @@ import Link from "next/link";
 import {
   ArrowDown,
   ArrowUp,
+  BarChart3,
   Check,
   CheckCircle2,
   Copy,
+  Download,
   KeyRound,
   Lock,
   LogOut,
@@ -26,7 +28,14 @@ import {
 } from "lucide-react";
 import { Navbar } from "@/components/Navbar";
 import { PlayerAvatar } from "@/components/PlayerAvatar";
-import type { Category, Edition, EditionStatus, PlayerSnapshot, Voter } from "@/lib/types";
+import type {
+  Category,
+  CategoryResult,
+  Edition,
+  EditionStatus,
+  PlayerSnapshot,
+  Voter,
+} from "@/lib/types";
 
 interface AdminOverview {
   edition: Edition;
@@ -39,7 +48,31 @@ interface AdminOverview {
   serverNow: string;
 }
 
-type TabKey = "voters" | "eligibility" | "settings";
+type TabKey = "voters" | "eligibility" | "settings" | "results";
+
+interface BallotItem {
+  voter_id: string;
+  player_id: string;
+  player_name: string;
+  voted_at: string | null;
+  categories: Array<{
+    category_id: string;
+    category_name: string;
+    category_slug: string;
+    picks: Array<{
+      rank: number;
+      points: number;
+      nominee_player_id: string;
+      nominee_name: string;
+    }>;
+  }>;
+}
+
+interface AdminResultsPayload {
+  voterStats: { total: number; voted: number };
+  results: CategoryResult[];
+  ballots: BallotItem[];
+}
 
 function formatDateBr(iso: string | null): string {
   if (!iso) return "—";
@@ -101,6 +134,14 @@ export default function AdminPage() {
   const [editCatAll, setEditCatAll] = useState(true);
   const [editCatCeremonyTopN, setEditCatCeremonyTopN] = useState(5);
 
+  // Results tab state (protegido pelo PIN da Cerimônia)
+  const [resultsUnlocked, setResultsUnlocked] = useState<boolean | null>(null);
+  const [resultsPin, setResultsPin] = useState("");
+  const [resultsPinError, setResultsPinError] = useState<string | null>(null);
+  const [resultsData, setResultsData] = useState<AdminResultsPayload | null>(null);
+  const [resultsView, setResultsView] = useState<"rankings" | "ballots">("rankings");
+  const [ballotSearch, setBallotSearch] = useState("");
+
   const showToast = (msg: string) => {
     setToast(msg);
     setTimeout(() => setToast((curr) => (curr === msg ? null : curr)), 3500);
@@ -127,6 +168,42 @@ export default function AdminPage() {
   useEffect(() => {
     loadOverview();
   }, [loadOverview]);
+
+  const loadResults = useCallback(async () => {
+    const res = await fetch("/api/admin/results", { cache: "no-store" });
+    if (res.status === 401) {
+      setResultsUnlocked(false);
+      return;
+    }
+    if (res.ok) {
+      const json = (await res.json()) as AdminResultsPayload;
+      setResultsData(json);
+      setResultsUnlocked(true);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (tab === "results" && authed) {
+      loadResults();
+    }
+  }, [tab, authed, loadResults]);
+
+  const unlockResultsWithPin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setResultsPinError(null);
+    const res = await fetch("/api/admin/auth", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ role: "ceremony", secret: resultsPin }),
+    });
+    if (!res.ok) {
+      const j = await res.json();
+      setResultsPinError(j.error || "PIN incorreto.");
+      return;
+    }
+    setResultsPin("");
+    await loadResults();
+  };
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -538,7 +615,317 @@ export default function AdminPage() {
               </button>
             </form>
           </div>
-        </main>
+          {/* TAB 4: RESULTADOS & AUDITORIA (PROTEGIDO POR PIN) */}
+        {tab === "results" && (
+          <div className="space-y-5">
+            {resultsUnlocked === false ? (
+              <div className="gold-card max-w-md mx-auto rounded-3xl p-8 text-center space-y-5">
+                <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-amber-400/15 border border-amber-400/35 text-amber-300">
+                  <Lock className="h-6 w-6" />
+                </div>
+                <div className="space-y-1">
+                  <h2 className="font-oswald text-2xl font-bold uppercase tracking-wide gold-text">
+                    Resultados Protegidos
+                  </h2>
+                  <p className="text-xs text-[#94a3b8]">
+                    Digite o <strong>PIN da Cerimônia</strong> para visualizar parciais, estatísticas dos votos e cédulas individuais.
+                  </p>
+                </div>
+                <form onSubmit={unlockResultsWithPin} className="space-y-3">
+                  <input
+                    type="password"
+                    value={resultsPin}
+                    onChange={(e) => setResultsPin(e.target.value)}
+                    placeholder="PIN da Cerimônia"
+                    autoFocus
+                    className="w-full rounded-xl border border-[#222e42] bg-[#0b1017] px-4 py-3 text-center font-mono text-lg tracking-[0.35em] text-amber-200 focus:border-[#3b82f6] focus:outline-none"
+                  />
+                  {resultsPinError && (
+                    <p className="text-xs text-red-400">{resultsPinError}</p>
+                  )}
+                  <button
+                    type="submit"
+                    className="w-full rounded-full bg-amber-400 py-2.5 text-sm font-bold text-zinc-950 hover:bg-amber-300"
+                  >
+                    Destravar Resultados
+                  </button>
+                </form>
+              </div>
+            ) : !resultsData ? (
+              <div className="py-16 text-center text-sm text-[#94a3b8]">
+                Carregando apuração...
+              </div>
+            ) : (
+              <>
+                {/* Barra de Resumo + Ações */}
+                <div className="gold-card rounded-2xl p-4 flex flex-col md:flex-row md:items-center justify-between gap-4">
+                  <div className="flex flex-wrap items-center gap-6">
+                    <div>
+                      <div className="text-[11px] uppercase tracking-wider text-[#94a3b8]">
+                        Participação
+                      </div>
+                      <div className="font-oswald text-2xl font-bold text-amber-300">
+                        {resultsData.voterStats.voted} / {resultsData.voterStats.total}{" "}
+                        <span className="text-sm text-[#94a3b8]">
+                          (
+                          {resultsData.voterStats.total > 0
+                            ? Math.round(
+                                (resultsData.voterStats.voted /
+                                  resultsData.voterStats.total) *
+                                  100
+                              )
+                            : 0}
+                          %)
+                        </span>
+                      </div>
+                    </div>
+                    <div>
+                      <div className="text-[11px] uppercase tracking-wider text-[#94a3b8]">
+                        Cédulas registradas
+                      </div>
+                      <div className="font-oswald text-2xl font-bold text-white">
+                        {resultsData.ballots.length}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={loadResults}
+                      className="inline-flex items-center gap-1.5 rounded-full border border-[#222e42] bg-[#182232] px-3.5 py-2 text-xs font-semibold text-zinc-200 hover:border-[#3b82f6]"
+                    >
+                      <RefreshCw className="h-3.5 w-3.5" /> Atualizar
+                    </button>
+                    <a
+                      href="/api/admin/ceremony/export?mode=anonymized"
+                      className="inline-flex items-center gap-1.5 rounded-full border border-[#222e42] bg-[#182232] px-3.5 py-2 text-xs font-semibold text-zinc-200 hover:border-[#3b82f6]"
+                    >
+                      <Download className="h-3.5 w-3.5" /> CSV Anônimo
+                    </a>
+                    <a
+                      href="/api/admin/ceremony/export?mode=full"
+                      className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/35 bg-amber-400/10 px-3.5 py-2 text-xs font-semibold text-amber-200 hover:bg-amber-400/20"
+                    >
+                      <Download className="h-3.5 w-3.5" /> CSV Completo
+                    </a>
+                  </div>
+                </div>
+
+                {/* Sub-abas: Rankings vs Cédulas Individuais */}
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setResultsView("rankings")}
+                    className={`rounded-full px-4 py-2 text-xs font-semibold transition ${
+                      resultsView === "rankings"
+                        ? "bg-[#2563eb] text-white"
+                        : "bg-[#121824] text-[#94a3b8] border border-[#222e42] hover:text-white"
+                    }`}
+                  >
+                    Rankings por Categoria
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setResultsView("ballots")}
+                    className={`rounded-full px-4 py-2 text-xs font-semibold transition ${
+                      resultsView === "ballots"
+                        ? "bg-[#2563eb] text-white"
+                        : "bg-[#121824] text-[#94a3b8] border border-[#222e42] hover:text-white"
+                    }`}
+                  >
+                    Como cada pessoa votou ({resultsData.ballots.length})
+                  </button>
+                </div>
+
+                {resultsView === "rankings" ? (
+                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+                    {resultsData.results.map((r) => {
+                      const isAuto = r.category.kind === "auto_stat";
+                      const unit =
+                        r.category.stat_metric === "goals"
+                          ? "gols"
+                          : r.category.stat_metric === "assists"
+                          ? "assists"
+                          : "pts";
+                      const distinctFirsts = r.standings.filter(
+                        (s) => s.first_place_votes > 0
+                      ).length;
+
+                      return (
+                        <div
+                          key={r.category.id}
+                          className={`gold-card rounded-2xl p-5 space-y-3 ${
+                            r.category.slug === "ballon-dor" ? "lg:col-span-2" : ""
+                          }`}
+                        >
+                          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#222e42] pb-3">
+                            <div>
+                              <h3 className="font-oswald text-lg font-bold uppercase tracking-wide text-amber-200">
+                                {r.category.name}
+                              </h3>
+                              <p className="text-[11px] text-[#94a3b8]">
+                                {isAuto
+                                  ? "Estatística absoluta do App-fut"
+                                  : `${r.total_voters} votante(s) • ${r.standings.length} atleta(s) citado(s) • ${distinctFirsts} opção(ões) em 1º lugar`}
+                              </p>
+                            </div>
+                          </div>
+
+                          {r.standings.length === 0 ? (
+                            <p className="text-xs text-zinc-500 py-4 text-center">
+                              Nenhum voto registrado ainda nesta categoria.
+                            </p>
+                          ) : (
+                            <div className="overflow-x-auto">
+                              <table className="w-full text-left text-xs">
+                                <thead className="text-[10px] uppercase tracking-wider text-[#94a3b8] border-b border-[#222e42]">
+                                  <tr>
+                                    <th className="py-2 pr-2 w-8">#</th>
+                                    <th className="py-2 pr-2">Atleta</th>
+                                    <th className="py-2 px-2 text-right text-amber-300">
+                                      {unit}
+                                    </th>
+                                    {!isAuto && (
+                                      <>
+                                        <th className="py-2 px-2 text-center">1º</th>
+                                        <th className="py-2 px-2 text-center">2º</th>
+                                        <th className="py-2 px-2 text-center">3º</th>
+                                        <th className="py-2 px-2 text-center">Cits</th>
+                                      </>
+                                    )}
+                                    <th className="py-2 pl-2 text-right">Stats</th>
+                                  </tr>
+                                </thead>
+                                <tbody className="divide-y divide-[#222e42]/50">
+                                  {r.standings.slice(0, r.category.slug === "ballon-dor" ? 15 : 8).map((s) => (
+                                    <tr key={s.player_id} className="hover:bg-[#182232]/50">
+                                      <td className="py-2 pr-2 font-oswald font-bold text-amber-300">
+                                        {s.rank}º
+                                      </td>
+                                      <td className="py-2 pr-2">
+                                        <div className="flex items-center gap-2">
+                                          <PlayerAvatar name={s.name} icon={s.icon} size="sm" />
+                                          <span className="font-semibold text-zinc-100">
+                                            {s.name}
+                                          </span>
+                                        </div>
+                                      </td>
+                                      <td className="py-2 px-2 text-right font-oswald text-sm font-bold text-amber-300">
+                                        {s.points}
+                                      </td>
+                                      {!isAuto && (
+                                        <>
+                                          <td className="py-2 px-2 text-center font-mono text-zinc-200">
+                                            {s.first_place_votes}
+                                          </td>
+                                          <td className="py-2 px-2 text-center font-mono text-zinc-400">
+                                            {s.second_place_votes}
+                                          </td>
+                                          <td className="py-2 px-2 text-center font-mono text-zinc-400">
+                                            {s.third_place_votes}
+                                          </td>
+                                          <td className="py-2 px-2 text-center font-mono text-zinc-300">
+                                            {s.total_mentions}
+                                          </td>
+                                        </>
+                                      )}
+                                      <td className="py-2 pl-2 text-right font-mono text-[11px] text-[#94a3b8]">
+                                        {s.stats.goals}G/{s.stats.assists}A ({s.stats.season_games}J)
+                                      </td>
+                                    </tr>
+                                  ))}
+                                </tbody>
+                              </table>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <div className="space-y-4">
+                    <div className="relative max-w-md">
+                      <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-zinc-500" />
+                      <input
+                        type="text"
+                        value={ballotSearch}
+                        onChange={(e) => setBallotSearch(e.target.value)}
+                        placeholder="Filtrar por nome do eleitor..."
+                        className="w-full rounded-xl border border-[#222e42] bg-[#0b1017] py-2.5 pl-10 pr-4 text-sm text-zinc-100 focus:border-[#3b82f6] focus:outline-none"
+                      />
+                    </div>
+
+                    <div className="space-y-3">
+                      {resultsData.ballots
+                        .filter((b) =>
+                          ballotSearch.trim()
+                            ? b.player_name
+                                .toLowerCase()
+                                .includes(ballotSearch.trim().toLowerCase())
+                            : true
+                        )
+                        .map((b) => (
+                          <div
+                            key={b.voter_id}
+                            className="gold-card rounded-2xl p-5 space-y-4"
+                          >
+                            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#222e42] pb-2.5">
+                              <div className="font-oswald text-lg font-bold text-amber-200">
+                                {b.player_name}
+                              </div>
+                              <div className="text-[11px] font-mono text-[#94a3b8]">
+                                {b.voted_at
+                                  ? `Enviado em ${new Date(b.voted_at).toLocaleString("pt-BR")}`
+                                  : ""}
+                              </div>
+                            </div>
+
+                            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+                              {b.categories.map((cat) => (
+                                <div
+                                  key={cat.category_id}
+                                  className="rounded-xl border border-[#222e42] bg-[#0b1017]/70 p-3 space-y-1.5"
+                                >
+                                  <div className="text-xs font-bold text-[#60a5fa]">
+                                    {cat.category_name}
+                                  </div>
+                                  <ol className="space-y-1 text-xs">
+                                    {cat.picks.map((pk) => (
+                                      <li
+                                        key={`${cat.category_id}-${pk.rank}`}
+                                        className="flex items-center justify-between"
+                                      >
+                                        <span className="text-zinc-200 truncate">
+                                          <span className="font-oswald text-amber-400 mr-1.5">
+                                            {pk.rank}º
+                                          </span>
+                                          {pk.nominee_name}
+                                        </span>
+                                        <span className="font-mono text-[10px] text-zinc-500 pl-2 shrink-0">
+                                          +{pk.points}
+                                        </span>
+                                      </li>
+                                    ))}
+                                  </ol>
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                        ))}
+                      {resultsData.ballots.length === 0 && (
+                        <div className="gold-card rounded-2xl p-10 text-center text-xs text-zinc-500">
+                          Nenhum voto registrado ainda.
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                )}
+              </>
+            )}
+          </div>
+        )}
+      </main>
       </div>
     );
   }
@@ -601,6 +988,7 @@ export default function AdminPage() {
             { id: "voters" as TabKey, label: `Eleitores & Zap (${data.voters.length})`, icon: Users },
             { id: "eligibility" as TabKey, label: `Elegíveis (${data.players.length})`, icon: UserCheck },
             { id: "settings" as TabKey, label: "Edição & Categorias", icon: Settings },
+            { id: "results" as TabKey, label: "Resultados (PIN)", icon: BarChart3 },
           ].map(({ id, label, icon: Icon }) => (
             <button
               key={id}
@@ -1371,6 +1759,316 @@ export default function AdminPage() {
                 </button>
               </form>
             </div>
+          </div>
+        )}
+        {/* TAB 4: RESULTADOS & AUDITORIA (PROTEGIDO POR PIN) */}
+        {tab === "results" && (
+          <div className="space-y-5">
+            {resultsUnlocked === false ? (
+              <div className="gold-card max-w-md mx-auto rounded-3xl p-8 text-center space-y-5">
+                <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-amber-400/15 border border-amber-400/35 text-amber-300">
+                  <Lock className="h-6 w-6" />
+                </div>
+                <div className="space-y-1">
+                  <h2 className="font-oswald text-2xl font-bold uppercase tracking-wide gold-text">
+                    Resultados Protegidos
+                  </h2>
+                  <p className="text-xs text-[#94a3b8]">
+                    Digite o <strong>PIN da Cerimônia</strong> para visualizar parciais, estatísticas dos votos e cédulas individuais.
+                  </p>
+                </div>
+                <form onSubmit={unlockResultsWithPin} className="space-y-3">
+                  <input
+                    type="password"
+                    value={resultsPin}
+                    onChange={(e) => setResultsPin(e.target.value)}
+                    placeholder="PIN da Cerimônia"
+                    autoFocus
+                    className="w-full rounded-xl border border-[#222e42] bg-[#0b1017] px-4 py-3 text-center font-mono text-lg tracking-[0.35em] text-amber-200 focus:border-[#3b82f6] focus:outline-none"
+                  />
+                  {resultsPinError && (
+                    <p className="text-xs text-red-400">{resultsPinError}</p>
+                  )}
+                  <button
+                    type="submit"
+                    className="w-full rounded-full bg-amber-400 py-2.5 text-sm font-bold text-zinc-950 hover:bg-amber-300"
+                  >
+                    Destravar Resultados
+                  </button>
+                </form>
+              </div>
+            ) : !resultsData ? (
+              <div className="py-16 text-center text-sm text-[#94a3b8]">
+                Carregando apuração...
+              </div>
+            ) : (
+              <>
+                {/* Barra de Resumo + Ações */}
+                <div className="gold-card rounded-2xl p-4 flex flex-col md:flex-row md:items-center justify-between gap-4">
+                  <div className="flex flex-wrap items-center gap-6">
+                    <div>
+                      <div className="text-[11px] uppercase tracking-wider text-[#94a3b8]">
+                        Participação
+                      </div>
+                      <div className="font-oswald text-2xl font-bold text-amber-300">
+                        {resultsData.voterStats.voted} / {resultsData.voterStats.total}{" "}
+                        <span className="text-sm text-[#94a3b8]">
+                          (
+                          {resultsData.voterStats.total > 0
+                            ? Math.round(
+                                (resultsData.voterStats.voted /
+                                  resultsData.voterStats.total) *
+                                  100
+                              )
+                            : 0}
+                          %)
+                        </span>
+                      </div>
+                    </div>
+                    <div>
+                      <div className="text-[11px] uppercase tracking-wider text-[#94a3b8]">
+                        Cédulas registradas
+                      </div>
+                      <div className="font-oswald text-2xl font-bold text-white">
+                        {resultsData.ballots.length}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={loadResults}
+                      className="inline-flex items-center gap-1.5 rounded-full border border-[#222e42] bg-[#182232] px-3.5 py-2 text-xs font-semibold text-zinc-200 hover:border-[#3b82f6]"
+                    >
+                      <RefreshCw className="h-3.5 w-3.5" /> Atualizar
+                    </button>
+                    <a
+                      href="/api/admin/ceremony/export?mode=anonymized"
+                      className="inline-flex items-center gap-1.5 rounded-full border border-[#222e42] bg-[#182232] px-3.5 py-2 text-xs font-semibold text-zinc-200 hover:border-[#3b82f6]"
+                    >
+                      <Download className="h-3.5 w-3.5" /> CSV Anônimo
+                    </a>
+                    <a
+                      href="/api/admin/ceremony/export?mode=full"
+                      className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/35 bg-amber-400/10 px-3.5 py-2 text-xs font-semibold text-amber-200 hover:bg-amber-400/20"
+                    >
+                      <Download className="h-3.5 w-3.5" /> CSV Completo
+                    </a>
+                  </div>
+                </div>
+
+                {/* Sub-abas: Rankings vs Cédulas Individuais */}
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setResultsView("rankings")}
+                    className={`rounded-full px-4 py-2 text-xs font-semibold transition ${
+                      resultsView === "rankings"
+                        ? "bg-[#2563eb] text-white"
+                        : "bg-[#121824] text-[#94a3b8] border border-[#222e42] hover:text-white"
+                    }`}
+                  >
+                    Rankings por Categoria
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setResultsView("ballots")}
+                    className={`rounded-full px-4 py-2 text-xs font-semibold transition ${
+                      resultsView === "ballots"
+                        ? "bg-[#2563eb] text-white"
+                        : "bg-[#121824] text-[#94a3b8] border border-[#222e42] hover:text-white"
+                    }`}
+                  >
+                    Como cada pessoa votou ({resultsData.ballots.length})
+                  </button>
+                </div>
+
+                {resultsView === "rankings" ? (
+                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+                    {resultsData.results.map((r) => {
+                      const isAuto = r.category.kind === "auto_stat";
+                      const unit =
+                        r.category.stat_metric === "goals"
+                          ? "gols"
+                          : r.category.stat_metric === "assists"
+                          ? "assists"
+                          : "pts";
+                      const distinctFirsts = r.standings.filter(
+                        (s) => s.first_place_votes > 0
+                      ).length;
+
+                      return (
+                        <div
+                          key={r.category.id}
+                          className={`gold-card rounded-2xl p-5 space-y-3 ${
+                            r.category.slug === "ballon-dor" ? "lg:col-span-2" : ""
+                          }`}
+                        >
+                          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#222e42] pb-3">
+                            <div>
+                              <h3 className="font-oswald text-lg font-bold uppercase tracking-wide text-amber-200">
+                                {r.category.name}
+                              </h3>
+                              <p className="text-[11px] text-[#94a3b8]">
+                                {isAuto
+                                  ? "Estatística absoluta do App-fut"
+                                  : `${r.total_voters} votante(s) • ${r.standings.length} atleta(s) citado(s) • ${distinctFirsts} opção(ões) em 1º lugar`}
+                              </p>
+                            </div>
+                          </div>
+
+                          {r.standings.length === 0 ? (
+                            <p className="text-xs text-zinc-500 py-4 text-center">
+                              Nenhum voto registrado ainda nesta categoria.
+                            </p>
+                          ) : (
+                            <div className="overflow-x-auto">
+                              <table className="w-full text-left text-xs">
+                                <thead className="text-[10px] uppercase tracking-wider text-[#94a3b8] border-b border-[#222e42]">
+                                  <tr>
+                                    <th className="py-2 pr-2 w-8">#</th>
+                                    <th className="py-2 pr-2">Atleta</th>
+                                    <th className="py-2 px-2 text-right text-amber-300">
+                                      {unit}
+                                    </th>
+                                    {!isAuto && (
+                                      <>
+                                        <th className="py-2 px-2 text-center">1º</th>
+                                        <th className="py-2 px-2 text-center">2º</th>
+                                        <th className="py-2 px-2 text-center">3º</th>
+                                        <th className="py-2 px-2 text-center">Cits</th>
+                                      </>
+                                    )}
+                                    <th className="py-2 pl-2 text-right">Stats</th>
+                                  </tr>
+                                </thead>
+                                <tbody className="divide-y divide-[#222e42]/50">
+                                  {r.standings.slice(0, r.category.slug === "ballon-dor" ? 15 : 8).map((s) => (
+                                    <tr key={s.player_id} className="hover:bg-[#182232]/50">
+                                      <td className="py-2 pr-2 font-oswald font-bold text-amber-300">
+                                        {s.rank}º
+                                      </td>
+                                      <td className="py-2 pr-2">
+                                        <div className="flex items-center gap-2">
+                                          <PlayerAvatar name={s.name} icon={s.icon} size="sm" />
+                                          <span className="font-semibold text-zinc-100">
+                                            {s.name}
+                                          </span>
+                                        </div>
+                                      </td>
+                                      <td className="py-2 px-2 text-right font-oswald text-sm font-bold text-amber-300">
+                                        {s.points}
+                                      </td>
+                                      {!isAuto && (
+                                        <>
+                                          <td className="py-2 px-2 text-center font-mono text-zinc-200">
+                                            {s.first_place_votes}
+                                          </td>
+                                          <td className="py-2 px-2 text-center font-mono text-zinc-400">
+                                            {s.second_place_votes}
+                                          </td>
+                                          <td className="py-2 px-2 text-center font-mono text-zinc-400">
+                                            {s.third_place_votes}
+                                          </td>
+                                          <td className="py-2 px-2 text-center font-mono text-zinc-300">
+                                            {s.total_mentions}
+                                          </td>
+                                        </>
+                                      )}
+                                      <td className="py-2 pl-2 text-right font-mono text-[11px] text-[#94a3b8]">
+                                        {s.stats.goals}G/{s.stats.assists}A ({s.stats.season_games}J)
+                                      </td>
+                                    </tr>
+                                  ))}
+                                </tbody>
+                              </table>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <div className="space-y-4">
+                    <div className="relative max-w-md">
+                      <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-zinc-500" />
+                      <input
+                        type="text"
+                        value={ballotSearch}
+                        onChange={(e) => setBallotSearch(e.target.value)}
+                        placeholder="Filtrar por nome do eleitor..."
+                        className="w-full rounded-xl border border-[#222e42] bg-[#0b1017] py-2.5 pl-10 pr-4 text-sm text-zinc-100 focus:border-[#3b82f6] focus:outline-none"
+                      />
+                    </div>
+
+                    <div className="space-y-3">
+                      {resultsData.ballots
+                        .filter((b) =>
+                          ballotSearch.trim()
+                            ? b.player_name
+                                .toLowerCase()
+                                .includes(ballotSearch.trim().toLowerCase())
+                            : true
+                        )
+                        .map((b) => (
+                          <div
+                            key={b.voter_id}
+                            className="gold-card rounded-2xl p-5 space-y-4"
+                          >
+                            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#222e42] pb-2.5">
+                              <div className="font-oswald text-lg font-bold text-amber-200">
+                                {b.player_name}
+                              </div>
+                              <div className="text-[11px] font-mono text-[#94a3b8]">
+                                {b.voted_at
+                                  ? `Enviado em ${new Date(b.voted_at).toLocaleString("pt-BR")}`
+                                  : ""}
+                              </div>
+                            </div>
+
+                            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+                              {b.categories.map((cat) => (
+                                <div
+                                  key={cat.category_id}
+                                  className="rounded-xl border border-[#222e42] bg-[#0b1017]/70 p-3 space-y-1.5"
+                                >
+                                  <div className="text-xs font-bold text-[#60a5fa]">
+                                    {cat.category_name}
+                                  </div>
+                                  <ol className="space-y-1 text-xs">
+                                    {cat.picks.map((pk) => (
+                                      <li
+                                        key={`${cat.category_id}-${pk.rank}`}
+                                        className="flex items-center justify-between"
+                                      >
+                                        <span className="text-zinc-200 truncate">
+                                          <span className="font-oswald text-amber-400 mr-1.5">
+                                            {pk.rank}º
+                                          </span>
+                                          {pk.nominee_name}
+                                        </span>
+                                        <span className="font-mono text-[10px] text-zinc-500 pl-2 shrink-0">
+                                          +{pk.points}
+                                        </span>
+                                      </li>
+                                    ))}
+                                  </ol>
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                        ))}
+                      {resultsData.ballots.length === 0 && (
+                        <div className="gold-card rounded-2xl p-10 text-center text-xs text-zinc-500">
+                          Nenhum voto registrado ainda.
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                )}
+              </>
+            )}
           </div>
         )}
       </main>
