@@ -150,6 +150,38 @@ export default function AdminPage() {
     }
   };
 
+  const regenerateUnsentVoters = async () => {
+    const unsentCount = (data?.voters ?? []).filter(
+      (v) => !v.invite_sent && !v.has_voted
+    ).length;
+    if (unsentCount === 0) {
+      showToast("Não há códigos pendentes de envio para regerar.");
+      return;
+    }
+    if (
+      !confirm(
+        `Regerar os códigos de ${unsentCount} eleitor(es) que ainda não receberam convite nem votaram?`
+      )
+    ) {
+      return;
+    }
+    setBusy(true);
+    try {
+      const res = await fetch("/api/admin/voters", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "regenerate_unsent" }),
+      });
+      const json = await res.json();
+      if (res.ok) {
+        showToast(`${json.updated} código(s) regerado(s) no novo formato!`);
+        await loadOverview();
+      }
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const toggleInviteSent = async (voter: Voter, nextVal?: boolean) => {
     const target = nextVal ?? !voter.invite_sent;
     await fetch("/api/admin/voters", {
@@ -464,6 +496,14 @@ export default function AdminPage() {
                 >
                   <KeyRound className="h-3.5 w-3.5" />
                   Gerar Códigos
+                </button>
+                <button
+                  onClick={regenerateUnsentVoters}
+                  disabled={busy}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/40 px-4 py-2 text-xs font-semibold text-amber-200 hover:bg-amber-400/10 disabled:opacity-50"
+                >
+                  <RefreshCw className="h-3.5 w-3.5" />
+                  Regerar não enviados
                 </button>
               </div>
             </div>

@@ -24,7 +24,7 @@ export async function POST(request: Request) {
 
   try {
     const body = (await request.json()) as {
-      action?: "generate_all" | "add_one";
+      action?: "generate_all" | "add_one" | "regenerate_unsent";
       player_id?: string;
       min_sessions?: number;
     };
@@ -41,6 +41,21 @@ export async function POST(request: Request) {
       args: [edition.id],
     });
     const existingSet = new Set(existingRes.rows.map((r) => String(r.player_id)));
+
+    if (body.action === "regenerate_unsent") {
+      const unsentRes = await db.execute({
+        sql: "SELECT id FROM voters WHERE edition_id = ? AND invite_sent = 0 AND has_voted = 0",
+        args: [edition.id],
+      });
+      if (unsentRes.rows.length > 0) {
+        const stmts = unsentRes.rows.map((r) => ({
+          sql: "UPDATE voters SET access_code = ? WHERE id = ?",
+          args: [generateAccessCode(), String(r.id)],
+        }));
+        await db.batch(stmts, "write");
+      }
+      return NextResponse.json({ ok: true, updated: unsentRes.rows.length });
+    }
 
     if (body.action === "add_one" && body.player_id) {
       const player = players.find((p) => p.player_id === body.player_id);
