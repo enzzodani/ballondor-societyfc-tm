@@ -21,7 +21,7 @@ export async function GET() {
       return NextResponse.json({ error: "Edição não encontrada." }, { status: 404 });
     }
 
-    const [categories, players, votersRes, eligRes] = await Promise.all([
+    const [categories, players, votersRes, eligRes, voteCountsRes] = await Promise.all([
       getEditionCategories(edition.id),
       getEditionPlayers(edition.id),
       db.execute({
@@ -33,6 +33,13 @@ export async function GET() {
               FROM eligible_players ep
               JOIN categories c ON c.id = ep.category_id
               WHERE c.edition_id = ?`,
+        args: [edition.id],
+      }),
+      db.execute({
+        sql: `SELECT category_id, COUNT(DISTINCT voter_id) AS voters_count
+              FROM votes
+              WHERE edition_id = ?
+              GROUP BY category_id`,
         args: [edition.id],
       }),
     ]);
@@ -56,12 +63,18 @@ export async function GET() {
       eligibility[catId].push(String(r.player_id));
     }
 
+    const voteCounts: Record<string, number> = {};
+    for (const r of voteCountsRes.rows) {
+      voteCounts[String(r.category_id)] = Number(r.voters_count ?? 0);
+    }
+
     return NextResponse.json({
       edition,
       categories,
       players,
       voters,
       eligibility,
+      voteCounts,
       hasAppFutSecret: Boolean(
         process.env.APPFUT_SUPABASE_URL && process.env.APPFUT_SUPABASE_SECRET_KEY
       ),

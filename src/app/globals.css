@@ -69,6 +69,50 @@ body {
   }
 }
 
+@keyframes popIn {
+  0% {
+    opacity: 0;
+    transform: scale(0.92) translateY(12px);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes podiumRise {
+  0% {
+    opacity: 0;
+    transform: translateY(28px) scale(0.96);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes winnerGlow {
+  0%,
+  100% {
+    box-shadow: 0 0 28px rgba(212, 175, 55, 0.28);
+  }
+  50% {
+    box-shadow: 0 0 52px rgba(250, 204, 21, 0.52);
+  }
+}
+
 .animate-fade-in-up {
   animation: fadeInUp 0.45s ease-out both;
+}
+
+.animate-pop-in {
+  animation: popIn 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-podium-rise {
+  animation: podiumRise 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-winner-glow {
+  animation: winnerGlow 2.6s ease-in-out infinite;
 }

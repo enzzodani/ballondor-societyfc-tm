@@ -34,6 +34,7 @@ export interface Category {
   allow_self_vote: boolean;
   display_order: number;
   is_revealed: boolean;
+  ceremony_top_n: number;
 }
 
 export interface PlayerSnapshot {

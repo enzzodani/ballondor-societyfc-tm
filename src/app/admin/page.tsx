@@ -7,7 +7,9 @@ import {
   CheckCircle2,
   Copy,
   KeyRound,
+  Lock,
   LogOut,
+  Pencil,
   Plus,
   RefreshCw,
   Search,
@@ -18,6 +20,7 @@ import {
   Trash2,
   UserCheck,
   Users,
+  X,
 } from "lucide-react";
 import { Navbar } from "@/components/Navbar";
 import { PlayerAvatar } from "@/components/PlayerAvatar";
@@ -29,6 +32,7 @@ interface AdminOverview {
   players: PlayerSnapshot[];
   voters: Voter[];
   eligibility: Record<string, string[]>;
+  voteCounts: Record<string, number>;
   hasAppFutSecret: boolean;
   serverNow: string;
 }
@@ -83,6 +87,15 @@ export default function AdminPage() {
   const [newCatDesc, setNewCatDesc] = useState("");
   const [newCatPicks, setNewCatPicks] = useState(3);
   const [newCatAll, setNewCatAll] = useState(true);
+  const [newCatCeremonyTopN, setNewCatCeremonyTopN] = useState(5);
+
+  // Edit category inline state
+  const [editingCatId, setEditingCatId] = useState<string | null>(null);
+  const [editCatName, setEditCatName] = useState("");
+  const [editCatDesc, setEditCatDesc] = useState("");
+  const [editCatPicks, setEditCatPicks] = useState(3);
+  const [editCatAll, setEditCatAll] = useState(true);
+  const [editCatCeremonyTopN, setEditCatCeremonyTopN] = useState(5);
 
   const showToast = (msg: string) => {
     setToast(msg);
@@ -340,6 +353,7 @@ export default function AdminPage() {
           description: newCatDesc,
           max_picks: newCatPicks,
           use_all_players: newCatAll,
+          ceremony_top_n: newCatCeremonyTopN,
         }),
       });
       if (res.ok) {
@@ -348,6 +362,47 @@ export default function AdminPage() {
         showToast("Nova categoria adicionada!");
         await loadOverview();
       }
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const startEditCategory = (cat: Category) => {
+    setEditingCatId(cat.id);
+    setEditCatName(cat.name);
+    setEditCatDesc(cat.description);
+    setEditCatPicks(cat.max_picks);
+    setEditCatAll(cat.use_all_players);
+    setEditCatCeremonyTopN(cat.ceremony_top_n);
+  };
+
+  const saveEditCategory = async (cat: Category) => {
+    setBusy(true);
+    try {
+      const hasVotes = (data?.voteCounts?.[cat.id] ?? 0) > 0;
+      const payload: Record<string, unknown> = {
+        id: cat.id,
+        name: editCatName,
+        description: editCatDesc,
+        ceremony_top_n: editCatCeremonyTopN,
+      };
+      if (cat.kind === "ranked" && !hasVotes) {
+        payload.max_picks = editCatPicks;
+        payload.use_all_players = editCatAll;
+      }
+      const res = await fetch("/api/admin/categories", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        showToast(json.error || "Erro ao atualizar categoria.");
+        return;
+      }
+      setEditingCatId(null);
+      showToast("Categoria atualizada!");
+      await loadOverview();
     } finally {
       setBusy(false);
     }
@@ -978,33 +1033,175 @@ export default function AdminPage() {
                 Categorias ({data.categories.length})
               </h2>
 
-              <div className="space-y-2 max-h-64 overflow-y-auto pr-1">
-                {data.categories.map((cat) => (
-                  <div
-                    key={cat.id}
-                    className="flex items-center justify-between rounded-xl border border-zinc-800 bg-zinc-950/60 px-3.5 py-2.5"
-                  >
-                    <div>
-                      <div className="text-sm font-semibold text-zinc-100">{cat.name}</div>
-                      <div className="text-[11px] text-zinc-500">
-                        {cat.kind === "auto_stat"
-                          ? `Automática (${cat.stat_metric})`
-                          : `Top ${cat.max_picks} • ${
-                              cat.use_all_players ? "Todos os atletas" : "Elegíveis manuais"
-                            }`}
+              <div className="space-y-2.5 max-h-[420px] overflow-y-auto pr-1">
+                {data.categories.map((cat) => {
+                  const voteCount = data.voteCounts?.[cat.id] ?? 0;
+                  const isEditing = editingCatId === cat.id;
+
+                  if (isEditing) {
+                    return (
+                      <div
+                        key={cat.id}
+                        className="rounded-xl border border-amber-400/40 bg-[#0b1017] p-4 space-y-3"
+                      >
+                        <div className="flex items-center justify-between">
+                          <span className="text-xs font-bold uppercase tracking-wider text-amber-300">
+                            Editando Categoria
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => setEditingCatId(null)}
+                            className="text-zinc-400 hover:text-white"
+                          >
+                            <X className="h-4 w-4" />
+                          </button>
+                        </div>
+
+                        <input
+                          type="text"
+                          value={editCatName}
+                          onChange={(e) => setEditCatName(e.target.value)}
+                          placeholder="Nome"
+                          className="w-full rounded-lg border border-[#222e42] bg-[#121824] px-3 py-2 text-sm text-zinc-100"
+                        />
+                        <input
+                          type="text"
+                          value={editCatDesc}
+                          onChange={(e) => setEditCatDesc(e.target.value)}
+                          placeholder="Descrição"
+                          className="w-full rounded-lg border border-[#222e42] bg-[#121824] px-3 py-2 text-xs text-zinc-200"
+                        />
+
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                          <label className="space-y-1">
+                            <span className="text-[#94a3b8] block">
+                              Top exibido na Cerimônia (sempre editável)
+                            </span>
+                            <select
+                              value={editCatCeremonyTopN}
+                              onChange={(e) => setEditCatCeremonyTopN(Number(e.target.value))}
+                              className="w-full rounded-lg border border-[#222e42] bg-[#121824] px-2.5 py-1.5 text-zinc-100"
+                            >
+                              <option value={3}>Top 3 (Pódio)</option>
+                              <option value={5}>Top 5</option>
+                              <option value={8}>Top 8</option>
+                              <option value={10}>Top 10</option>
+                            </select>
+                          </label>
+
+                          {cat.kind === "ranked" && (
+                            <label className="space-y-1">
+                              <span className="text-[#94a3b8] block">
+                                Método de Votação
+                              </span>
+                              <select
+                                value={editCatPicks}
+                                onChange={(e) => setEditCatPicks(Number(e.target.value))}
+                                disabled={voteCount > 0}
+                                className="w-full rounded-lg border border-[#222e42] bg-[#121824] px-2.5 py-1.5 text-zinc-100 disabled:opacity-45"
+                              >
+                                <option value={1}>Top 1 (Voto único)</option>
+                                <option value={3}>Top 3 (5, 3, 1 pts)</option>
+                                <option value={5}>Top 5 (5, 4, 3, 2, 1 pts)</option>
+                                <option value={10}>Top 10 (France Football)</option>
+                              </select>
+                            </label>
+                          )}
+                        </div>
+
+                        {cat.kind === "ranked" && (
+                          <label className="flex items-center gap-2 text-xs text-zinc-300">
+                            <input
+                              type="checkbox"
+                              checked={editCatAll}
+                              onChange={(e) => setEditCatAll(e.target.checked)}
+                              disabled={voteCount > 0}
+                            />
+                            <span className={voteCount > 0 ? "opacity-50" : ""}>
+                              Todos os jogadores elegíveis
+                            </span>
+                          </label>
+                        )}
+
+                        {cat.kind === "ranked" && voteCount > 0 && (
+                          <div className="flex items-start gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-[11px] text-amber-200">
+                            <Lock className="h-3.5 w-3.5 shrink-0 mt-0.5" />
+                            <span>
+                              Esta categoria já possui <strong>{voteCount} voto(s)</strong>. O método de votação está travado para não invalidar votos; você ainda pode alterar o nome, descrição e o Top exibido na cerimônia.
+                            </span>
+                          </div>
+                        )}
+
+                        <div className="flex justify-end gap-2">
+                          <button
+                            type="button"
+                            onClick={() => setEditingCatId(null)}
+                            className="rounded-full border border-[#222e42] px-3.5 py-1.5 text-xs text-zinc-300"
+                          >
+                            Cancelar
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => saveEditCategory(cat)}
+                            disabled={busy}
+                            className="rounded-full bg-amber-400 px-4 py-1.5 text-xs font-bold text-zinc-950 hover:bg-amber-300"
+                          >
+                            Salvar
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  }
+
+                  return (
+                    <div
+                      key={cat.id}
+                      className="flex items-center justify-between rounded-xl border border-[#222e42] bg-[#0b1017]/60 px-3.5 py-2.5"
+                    >
+                      <div className="min-w-0 pr-2">
+                        <div className="text-sm font-semibold text-zinc-100 truncate">
+                          {cat.name}
+                        </div>
+                        <div className="text-[11px] text-[#94a3b8]">
+                          {cat.kind === "auto_stat"
+                            ? `Automática (${cat.stat_metric})`
+                            : `Vota Top ${cat.max_picks} • ${
+                                cat.use_all_players ? "Todos" : "Elegíveis"
+                              }`}{" "}
+                          •{" "}
+                          <span className="text-amber-300/90">
+                            Cerimônia: Top {cat.ceremony_top_n}
+                          </span>
+                          {voteCount > 0 && (
+                            <span className="ml-1.5 text-emerald-400">
+                              ({voteCount} voto{voteCount > 1 ? "s" : ""})
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-1 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => startEditCategory(cat)}
+                          className="rounded-lg p-1.5 text-zinc-400 hover:bg-[#182232] hover:text-amber-300"
+                          title="Editar categoria"
+                        >
+                          <Pencil className="h-4 w-4" />
+                        </button>
+                        {cat.kind === "ranked" && cat.slug !== "ballon-dor" && (
+                          <button
+                            type="button"
+                            onClick={() => deleteCategory(cat)}
+                            className="rounded-lg p-1.5 text-red-400/70 hover:bg-red-500/15 hover:text-red-300"
+                            title="Remover categoria"
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </button>
+                        )}
                       </div>
                     </div>
-                    {cat.kind === "ranked" && cat.slug !== "ballon-dor" && (
-                      <button
-                        onClick={() => deleteCategory(cat)}
-                        className="rounded-lg p-1.5 text-red-400/70 hover:bg-red-500/15 hover:text-red-300"
-                        title="Remover categoria"
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </button>
-                    )}
-                  </div>
-                ))}
+                  );
+                })}
               </div>
 
               <form onSubmit={addCategory} className="border-t border-zinc-800 pt-4 space-y-3">
@@ -1025,18 +1222,30 @@ export default function AdminPage() {
                   placeholder="Descrição curta..."
                   className="w-full rounded-xl border border-zinc-700 bg-zinc-950 px-3.5 py-2 text-sm text-zinc-100"
                 />
-                <div className="flex items-center gap-4 text-xs text-zinc-300">
+                <div className="flex flex-wrap items-center gap-3 text-xs text-zinc-300">
                   <label className="flex items-center gap-1.5">
-                    Top:
+                    Votação:
                     <select
                       value={newCatPicks}
                       onChange={(e) => setNewCatPicks(Number(e.target.value))}
                       className="rounded-lg border border-zinc-700 bg-zinc-950 px-2 py-1"
                     >
-                      <option value={1}>1 (Voto único)</option>
-                      <option value={3}>3 (5, 3, 1 pts)</option>
-                      <option value={5}>5 (5, 4, 3, 2, 1 pts)</option>
-                      <option value={10}>10 (France Football)</option>
+                      <option value={1}>Top 1</option>
+                      <option value={3}>Top 3 (5, 3, 1)</option>
+                      <option value={5}>Top 5</option>
+                      <option value={10}>Top 10 (France Football)</option>
+                    </select>
+                  </label>
+                  <label className="flex items-center gap-1.5">
+                    Cerimônia:
+                    <select
+                      value={newCatCeremonyTopN}
+                      onChange={(e) => setNewCatCeremonyTopN(Number(e.target.value))}
+                      className="rounded-lg border border-zinc-700 bg-zinc-950 px-2 py-1"
+                    >
+                      <option value={3}>Top 3</option>
+                      <option value={5}>Top 5</option>
+                      <option value={10}>Top 10</option>
                     </select>
                   </label>
                   <label className="flex items-center gap-1.5 cursor-pointer">
@@ -1045,7 +1254,7 @@ export default function AdminPage() {
                       checked={newCatAll}
                       onChange={(e) => setNewCatAll(e.target.checked)}
                     />
-                    Todos os jogadores elegíveis
+                    Todos elegíveis
                   </label>
                 </div>
                 <button

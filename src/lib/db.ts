@@ -50,6 +50,7 @@ const SCHEMA_STATEMENTS = [
     allow_self_vote INTEGER NOT NULL DEFAULT 0,
     display_order INTEGER NOT NULL DEFAULT 0,
     is_revealed INTEGER NOT NULL DEFAULT 0,
+    ceremony_top_n INTEGER NOT NULL DEFAULT 5,
     UNIQUE(edition_id, slug)
   )`,
   `CREATE TABLE IF NOT EXISTS player_snapshots (
@@ -125,6 +126,7 @@ const DEFAULT_CATEGORIES: Array<{
   stat_metric: "goals" | "assists" | null;
   use_all_players: boolean;
   display_order: number;
+  ceremony_top_n: number;
 }> = [
   {
     id: "cat_ballon_dor_2026_2",
@@ -138,6 +140,7 @@ const DEFAULT_CATEGORIES: Array<{
     stat_metric: null,
     use_all_players: true,
     display_order: 1,
+    ceremony_top_n: 10,
   },
   {
     id: "cat_luva_de_ouro_2026_2",
@@ -151,6 +154,7 @@ const DEFAULT_CATEGORIES: Array<{
     stat_metric: null,
     use_all_players: true,
     display_order: 2,
+    ceremony_top_n: 5,
   },
   {
     id: "cat_revelacao_2026_2",
@@ -164,6 +168,7 @@ const DEFAULT_CATEGORIES: Array<{
     stat_metric: null,
     use_all_players: false,
     display_order: 3,
+    ceremony_top_n: 5,
   },
   {
     id: "cat_melhor_casa_2026_2",
@@ -177,6 +182,7 @@ const DEFAULT_CATEGORIES: Array<{
     stat_metric: null,
     use_all_players: false,
     display_order: 4,
+    ceremony_top_n: 5,
   },
   {
     id: "cat_melhor_estrangeiro_2026_2",
@@ -190,6 +196,7 @@ const DEFAULT_CATEGORIES: Array<{
     stat_metric: null,
     use_all_players: false,
     display_order: 5,
+    ceremony_top_n: 5,
   },
   {
     id: "cat_chuteira_de_ouro_2026_2",
@@ -202,6 +209,7 @@ const DEFAULT_CATEGORIES: Array<{
     stat_metric: "goals",
     use_all_players: true,
     display_order: 6,
+    ceremony_top_n: 3,
   },
   {
     id: "cat_garcom_de_ouro_2026_2",
@@ -214,6 +222,7 @@ const DEFAULT_CATEGORIES: Array<{
     stat_metric: "assists",
     use_all_players: true,
     display_order: 7,
+    ceremony_top_n: 3,
   },
 ];
 
@@ -242,8 +251,8 @@ async function seedIfNeeded(db: Client) {
 
   for (const cat of DEFAULT_CATEGORIES) {
     await db.execute({
-      sql: `INSERT INTO categories (id, edition_id, slug, name, description, kind, max_picks, points_config, stat_metric, use_all_players, allow_self_vote, display_order)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?)`,
+      sql: `INSERT INTO categories (id, edition_id, slug, name, description, kind, max_picks, points_config, stat_metric, use_all_players, allow_self_vote, display_order, ceremony_top_n)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)`,
       args: [
         cat.id,
         DEFAULT_EDITION_ID,
@@ -256,6 +265,7 @@ async function seedIfNeeded(db: Client) {
         cat.stat_metric,
         cat.use_all_players ? 1 : 0,
         cat.display_order,
+        cat.ceremony_top_n,
       ],
     });
   }
@@ -319,6 +329,22 @@ async function seedIfNeeded(db: Client) {
   }
 }
 
+async function runMigrations(db: Client) {
+  const cols = await db.execute("PRAGMA table_info(categories)");
+  const hasCeremonyTopN = cols.rows.some((r) => String(r.name) === "ceremony_top_n");
+  if (!hasCeremonyTopN) {
+    await db.execute(
+      "ALTER TABLE categories ADD COLUMN ceremony_top_n INTEGER NOT NULL DEFAULT 5"
+    );
+    await db.execute(
+      "UPDATE categories SET ceremony_top_n = 10 WHERE slug = 'ballon-dor'"
+    );
+    await db.execute(
+      "UPDATE categories SET ceremony_top_n = 3 WHERE kind = 'auto_stat'"
+    );
+  }
+}
+
 export async function ensureDb(): Promise<Client> {
   const db = getDb();
   if (!initPromise) {
@@ -326,6 +352,7 @@ export async function ensureDb(): Promise<Client> {
       for (const sql of SCHEMA_STATEMENTS) {
         await db.execute(sql);
       }
+      await runMigrations(db);
       await seedIfNeeded(db);
     })().catch((err) => {
       initPromise = null;
@@ -375,6 +402,14 @@ export function mapCategory(row: Record<string, unknown>): Category {
     allow_self_vote: Boolean(Number(row.allow_self_vote ?? 0)),
     display_order: Number(row.display_order ?? 0),
     is_revealed: Boolean(Number(row.is_revealed ?? 0)),
+    ceremony_top_n: Number(
+      row.ceremony_top_n ??
+        (String(row.slug) === "ballon-dor"
+          ? 10
+          : String(row.kind) === "auto_stat"
+          ? 3
+          : 5)
+    ),
   };
 }
 
