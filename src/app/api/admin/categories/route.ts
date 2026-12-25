@@ -60,10 +60,14 @@ export async function POST(request: Request) {
         : defaultPointsForPicks(maxPicks);
 
     const maxOrderRes = await db.execute({
-      sql: "SELECT COALESCE(MAX(display_order), 0) AS m FROM categories WHERE edition_id = ?",
+      sql: `SELECT
+              COALESCE(MAX(display_order), 0) AS m,
+              COALESCE(MAX(ceremony_order), 0) AS cm
+            FROM categories WHERE edition_id = ?`,
       args: [edition.id],
     });
     const nextOrder = Number(maxOrderRes.rows[0]?.m ?? 0) + 1;
+    const nextCeremonyOrder = Number(maxOrderRes.rows[0]?.cm ?? 0) + 1;
 
     const id = `cat_${crypto.randomUUID().slice(0, 8)}`;
     const slug = `${slugify(name)}-${id.slice(-4)}`;
@@ -72,8 +76,8 @@ export async function POST(request: Request) {
       sql: `INSERT INTO categories (
               id, edition_id, slug, name, description, kind, max_picks,
               points_config, stat_metric, use_all_players, allow_self_vote,
-              display_order, ceremony_top_n
-            ) VALUES (?, ?, ?, ?, ?, 'ranked', ?, ?, NULL, ?, 0, ?, ?)`,
+              display_order, ceremony_order, ceremony_top_n
+            ) VALUES (?, ?, ?, ?, ?, 'ranked', ?, ?, NULL, ?, 0, ?, ?, ?)`,
       args: [
         id,
         edition.id,
@@ -84,6 +88,7 @@ export async function POST(request: Request) {
         JSON.stringify(pointsConfig),
         body.use_all_players ? 1 : 0,
         nextOrder,
+        nextCeremonyOrder,
         ceremonyTopN,
       ],
     });
@@ -108,7 +113,19 @@ export async function PATCH(request: Request) {
       max_picks?: number;
       use_all_players?: boolean;
       ceremony_top_n?: number;
+      reorder_ceremony?: string[];
     };
+
+    const db = await ensureDb();
+
+    if (Array.isArray(body.reorder_ceremony) && body.reorder_ceremony.length > 0) {
+      const stmts = body.reorder_ceremony.map((catId, idx) => ({
+        sql: "UPDATE categories SET ceremony_order = ? WHERE id = ?",
+        args: [idx + 1, String(catId)],
+      }));
+      await db.batch(stmts, "write");
+      return NextResponse.json({ ok: true });
+    }
 
     if (!body.id) {
       return NextResponse.json(
@@ -117,7 +134,6 @@ export async function PATCH(request: Request) {
       );
     }
 
-    const db = await ensureDb();
     const catRes = await db.execute({
       sql: "SELECT * FROM categories WHERE id = ? LIMIT 1",
       args: [body.id],

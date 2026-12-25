@@ -49,6 +49,7 @@ const SCHEMA_STATEMENTS = [
     use_all_players INTEGER NOT NULL DEFAULT 1,
     allow_self_vote INTEGER NOT NULL DEFAULT 0,
     display_order INTEGER NOT NULL DEFAULT 0,
+    ceremony_order INTEGER NOT NULL DEFAULT 0,
     is_revealed INTEGER NOT NULL DEFAULT 0,
     ceremony_top_n INTEGER NOT NULL DEFAULT 5,
     UNIQUE(edition_id, slug)
@@ -127,6 +128,7 @@ const DEFAULT_CATEGORIES: Array<{
   stat_metric: "goals" | "assists" | null;
   use_all_players: boolean;
   display_order: number;
+  ceremony_order: number;
   ceremony_top_n: number;
 }> = [
   {
@@ -141,6 +143,7 @@ const DEFAULT_CATEGORIES: Array<{
     stat_metric: null,
     use_all_players: true,
     display_order: 1,
+    ceremony_order: 7,
     ceremony_top_n: 10,
   },
   {
@@ -155,6 +158,7 @@ const DEFAULT_CATEGORIES: Array<{
     stat_metric: null,
     use_all_players: true,
     display_order: 2,
+    ceremony_order: 6,
     ceremony_top_n: 5,
   },
   {
@@ -169,6 +173,7 @@ const DEFAULT_CATEGORIES: Array<{
     stat_metric: null,
     use_all_players: false,
     display_order: 3,
+    ceremony_order: 5,
     ceremony_top_n: 5,
   },
   {
@@ -183,6 +188,7 @@ const DEFAULT_CATEGORIES: Array<{
     stat_metric: null,
     use_all_players: false,
     display_order: 4,
+    ceremony_order: 4,
     ceremony_top_n: 5,
   },
   {
@@ -197,6 +203,7 @@ const DEFAULT_CATEGORIES: Array<{
     stat_metric: null,
     use_all_players: false,
     display_order: 5,
+    ceremony_order: 3,
     ceremony_top_n: 5,
   },
   {
@@ -210,6 +217,7 @@ const DEFAULT_CATEGORIES: Array<{
     stat_metric: "goals",
     use_all_players: true,
     display_order: 6,
+    ceremony_order: 2,
     ceremony_top_n: 3,
   },
   {
@@ -223,6 +231,7 @@ const DEFAULT_CATEGORIES: Array<{
     stat_metric: "assists",
     use_all_players: true,
     display_order: 7,
+    ceremony_order: 1,
     ceremony_top_n: 3,
   },
 ];
@@ -252,8 +261,8 @@ async function seedIfNeeded(db: Client) {
 
   for (const cat of DEFAULT_CATEGORIES) {
     await db.execute({
-      sql: `INSERT INTO categories (id, edition_id, slug, name, description, kind, max_picks, points_config, stat_metric, use_all_players, allow_self_vote, display_order, ceremony_top_n)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)`,
+      sql: `INSERT INTO categories (id, edition_id, slug, name, description, kind, max_picks, points_config, stat_metric, use_all_players, allow_self_vote, display_order, ceremony_order, ceremony_top_n)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?)`,
       args: [
         cat.id,
         DEFAULT_EDITION_ID,
@@ -266,6 +275,7 @@ async function seedIfNeeded(db: Client) {
         cat.stat_metric,
         cat.use_all_players ? 1 : 0,
         cat.display_order,
+        cat.ceremony_order,
         cat.ceremony_top_n,
       ],
     });
@@ -347,6 +357,26 @@ async function runMigrations(db: Client) {
     );
   }
 
+  const hasCeremonyOrder = cols.rows.some((r) => String(r.name) === "ceremony_order");
+  if (!hasCeremonyOrder) {
+    await db.execute(
+      "ALTER TABLE categories ADD COLUMN ceremony_order INTEGER NOT NULL DEFAULT 0"
+    );
+    // Ordem padrão invertida: Garçom primeiro ... Ballon d'Or por último!
+    await db.execute(
+      `UPDATE categories SET ceremony_order = CASE slug
+        WHEN 'garcom-de-ouro' THEN 1
+        WHEN 'chuteira-de-ouro' THEN 2
+        WHEN 'melhor-estrangeiro' THEN 3
+        WHEN 'melhor-casa' THEN 4
+        WHEN 'revelacao' THEN 5
+        WHEN 'luva-de-ouro' THEN 6
+        WHEN 'ballon-dor' THEN 7
+        ELSE display_order + 10
+      END`
+    );
+  }
+
   const snapCols = await db.execute("PRAGMA table_info(player_snapshots)");
   const hasGoalSound = snapCols.rows.some((r) => String(r.name) === "goal_sound_url");
   if (!hasGoalSound) {
@@ -410,6 +440,7 @@ export function mapCategory(row: Record<string, unknown>): Category {
     use_all_players: Boolean(Number(row.use_all_players ?? 1)),
     allow_self_vote: Boolean(Number(row.allow_self_vote ?? 0)),
     display_order: Number(row.display_order ?? 0),
+    ceremony_order: Number(row.ceremony_order ?? row.display_order ?? 0),
     is_revealed: Boolean(Number(row.is_revealed ?? 0)),
     ceremony_top_n: Number(
       row.ceremony_top_n ??

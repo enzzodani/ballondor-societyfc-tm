@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
+  ArrowDown,
+  ArrowUp,
   Check,
   CheckCircle2,
   Copy,
@@ -412,6 +414,28 @@ export default function AdminPage() {
     if (!confirm(`Remover a categoria "${cat.name}"?`)) return;
     await fetch(`/api/admin/categories?id=${encodeURIComponent(cat.id)}`, {
       method: "DELETE",
+    });
+    await loadOverview();
+  };
+
+  const ceremonyOrderedCategories = useMemo(() => {
+    return [...(data?.categories ?? [])].sort((a, b) => {
+      if (a.ceremony_order !== b.ceremony_order) {
+        return a.ceremony_order - b.ceremony_order;
+      }
+      return a.display_order - b.display_order;
+    });
+  }, [data]);
+
+  const moveCeremonyOrder = async (idx: number, dir: -1 | 1) => {
+    const target = idx + dir;
+    if (target < 0 || target >= ceremonyOrderedCategories.length) return;
+    const next = [...ceremonyOrderedCategories];
+    [next[idx], next[target]] = [next[target], next[idx]];
+    await fetch("/api/admin/categories", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ reorder_ceremony: next.map((c) => c.id) }),
     });
     await loadOverview();
   };
@@ -1034,7 +1058,7 @@ export default function AdminPage() {
               </h2>
 
               <div className="space-y-2.5 max-h-[420px] overflow-y-auto pr-1">
-                {data.categories.map((cat) => {
+                {ceremonyOrderedCategories.map((cat, idx) => {
                   const voteCount = data.voteCounts?.[cat.id] ?? 0;
                   const isEditing = editingCatId === cat.id;
 
@@ -1158,28 +1182,54 @@ export default function AdminPage() {
                       key={cat.id}
                       className="flex items-center justify-between rounded-xl border border-[#222e42] bg-[#0b1017]/60 px-3.5 py-2.5"
                     >
-                      <div className="min-w-0 pr-2">
-                        <div className="text-sm font-semibold text-zinc-100 truncate">
-                          {cat.name}
-                        </div>
-                        <div className="text-[11px] text-[#94a3b8]">
-                          {cat.kind === "auto_stat"
-                            ? `Automática (${cat.stat_metric})`
-                            : `Vota Top ${cat.max_picks} • ${
-                                cat.use_all_players ? "Todos" : "Elegíveis"
-                              }`}{" "}
-                          •{" "}
-                          <span className="text-amber-300/90">
-                            Cerimônia: Top {cat.ceremony_top_n}
-                          </span>
-                          {voteCount > 0 && (
-                            <span className="ml-1.5 text-emerald-400">
-                              ({voteCount} voto{voteCount > 1 ? "s" : ""})
+                      <div className="flex items-center gap-2.5 min-w-0 pr-2">
+                        <span
+                          className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#182232] border border-[#222e42] font-oswald text-xs font-bold text-amber-300"
+                          title="Ordem na Cerimônia"
+                        >
+                          {idx + 1}
+                        </span>
+                        <div className="min-w-0">
+                          <div className="text-sm font-semibold text-zinc-100 truncate">
+                            {cat.name}
+                          </div>
+                          <div className="text-[11px] text-[#94a3b8]">
+                            {cat.kind === "auto_stat"
+                              ? `Automática (${cat.stat_metric})`
+                              : `Vota Top ${cat.max_picks} • ${
+                                  cat.use_all_players ? "Todos" : "Elegíveis"
+                                }`}{" "}
+                            •{" "}
+                            <span className="text-amber-300/90">
+                              Cerimônia: Top {cat.ceremony_top_n}
                             </span>
-                          )}
+                            {voteCount > 0 && (
+                              <span className="ml-1.5 text-emerald-400">
+                                ({voteCount} voto{voteCount > 1 ? "s" : ""})
+                              </span>
+                            )}
+                          </div>
                         </div>
                       </div>
                       <div className="flex items-center gap-1 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => moveCeremonyOrder(idx, -1)}
+                          disabled={idx === 0}
+                          className="rounded-lg p-1.5 text-zinc-400 hover:bg-[#182232] hover:text-white disabled:opacity-25"
+                          title="Subir na ordem da cerimônia"
+                        >
+                          <ArrowUp className="h-3.5 w-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => moveCeremonyOrder(idx, 1)}
+                          disabled={idx === ceremonyOrderedCategories.length - 1}
+                          className="rounded-lg p-1.5 text-zinc-400 hover:bg-[#182232] hover:text-white disabled:opacity-25"
+                          title="Descer na ordem da cerimônia"
+                        >
+                          <ArrowDown className="h-3.5 w-3.5" />
+                        </button>
                         <button
                           type="button"
                           onClick={() => startEditCategory(cat)}

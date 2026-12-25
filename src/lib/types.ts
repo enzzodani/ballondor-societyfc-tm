@@ -33,6 +33,7 @@ export interface Category {
   use_all_players: boolean;
   allow_self_vote: boolean;
   display_order: number;
+  ceremony_order: number;
   is_revealed: boolean;
   ceremony_top_n: number;
 }

@@ -31,13 +31,20 @@ export async function GET() {
       }),
     ]);
 
+    const sortedResults = [...results].sort((a, b) => {
+      if (a.category.ceremony_order !== b.category.ceremony_order) {
+        return a.category.ceremony_order - b.category.ceremony_order;
+      }
+      return a.category.display_order - b.category.display_order;
+    });
+
     return NextResponse.json({
       edition,
       voterStats: {
         total: Number(votersRes.rows[0]?.total ?? 0),
         voted: Number(votersRes.rows[0]?.voted ?? 0),
       },
-      results,
+      results: sortedResults,
     });
   } catch (err) {
     console.error("GET /api/admin/ceremony error:", err);
