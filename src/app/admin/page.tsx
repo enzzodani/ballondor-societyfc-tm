@@ -70,6 +70,7 @@ export default function AdminPage() {
   // Eligibility tab state
   const [eligSearch, setEligSearch] = useState("");
   const [onlyRookies, setOnlyRookies] = useState(false);
+  const [onlyUnassignedOrigin, setOnlyUnassignedOrigin] = useState(false);
 
   // Settings tab state
   const [titleInput, setTitleInput] = useState("");
@@ -230,15 +231,47 @@ export default function AdminPage() {
 
   const casaCat = customEligCategories.find((c) => c.slug === "melhor-casa");
   const estrangeiroCat = customEligCategories.find((c) => c.slug === "melhor-estrangeiro");
+  const hasOriginPair = Boolean(casaCat && estrangeiroCat);
+  const otherCustomEligCategories = useMemo(
+    () =>
+      customEligCategories.filter(
+        (c) => !hasOriginPair || (c.id !== casaCat?.id && c.id !== estrangeiroCat?.id)
+      ),
+    [customEligCategories, hasOriginPair, casaCat, estrangeiroCat]
+  );
+
+  const setPlayerOrigin = async (
+    playerId: string,
+    origin: "none" | "casa" | "estrangeiro"
+  ) => {
+    if (!casaCat || !estrangeiroCat) return;
+    if (origin === "none") {
+      await fetch("/api/admin/eligibility", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          player_id: playerId,
+          remove_category_ids: [casaCat.id, estrangeiroCat.id],
+        }),
+      });
+    } else {
+      const targetCat = origin === "casa" ? casaCat.id : estrangeiroCat.id;
+      const otherCat = origin === "casa" ? estrangeiroCat.id : casaCat.id;
+      await fetch("/api/admin/eligibility", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          category_id: targetCat,
+          player_id: playerId,
+          eligible: true,
+          mutually_exclusive_category_id: otherCat,
+        }),
+      });
+    }
+    await loadOverview();
+  };
 
   const toggleEligibility = async (categoryId: string, playerId: string, currentlyEligible: boolean) => {
-    let exclusiveId: string | undefined;
-    if (!currentlyEligible) {
-      if (casaCat && estrangeiroCat) {
-        if (categoryId === casaCat.id) exclusiveId = estrangeiroCat.id;
-        if (categoryId === estrangeiroCat.id) exclusiveId = casaCat.id;
-      }
-    }
     await fetch("/api/admin/eligibility", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -246,7 +279,6 @@ export default function AdminPage() {
         category_id: categoryId,
         player_id: playerId,
         eligible: !currentlyEligible,
-        mutually_exclusive_category_id: exclusiveId,
       }),
     });
     await loadOverview();
@@ -342,14 +374,36 @@ export default function AdminPage() {
     });
   }, [data, voterSearch, voterFilter]);
 
+  const unassignedOriginCount = useMemo(() => {
+    if (!casaCat || !estrangeiroCat) return 0;
+    const casaSet = new Set(data?.eligibility[casaCat.id] ?? []);
+    const estSet = new Set(data?.eligibility[estrangeiroCat.id] ?? []);
+    return (data?.players ?? []).filter(
+      (p) => !casaSet.has(p.player_id) && !estSet.has(p.player_id)
+    ).length;
+  }, [data, casaCat, estrangeiroCat]);
+
   const filteredPlayers = useMemo(() => {
     const q = eligSearch.trim().toLowerCase();
+    const casaSet = casaCat ? new Set(data?.eligibility[casaCat.id] ?? []) : null;
+    const estSet = estrangeiroCat
+      ? new Set(data?.eligibility[estrangeiroCat.id] ?? [])
+      : null;
+
     return (data?.players ?? []).filter((p) => {
       if (onlyRookies && p.prior_games > 0) return false;
+      if (
+        onlyUnassignedOrigin &&
+        casaSet &&
+        estSet &&
+        (casaSet.has(p.player_id) || estSet.has(p.player_id))
+      ) {
+        return false;
+      }
       if (q && !p.name.toLowerCase().includes(q)) return false;
       return true;
     });
-  }, [data, eligSearch, onlyRookies]);
+  }, [data, eligSearch, onlyRookies, onlyUnassignedOrigin, casaCat, estrangeiroCat]);
 
   // Tela de Login Admin
   if (authed === false) {
@@ -659,12 +713,24 @@ export default function AdminPage() {
                   className="w-full rounded-xl border border-zinc-800 bg-zinc-950 py-2.5 pl-10 pr-4 text-sm text-zinc-100 focus:border-amber-400/60 focus:outline-none"
                 />
               </div>
+              {hasOriginPair && (
+                <button
+                  onClick={() => setOnlyUnassignedOrigin((v) => !v)}
+                  className={`shrink-0 rounded-full px-4 py-2 text-xs font-semibold border transition ${
+                    onlyUnassignedOrigin
+                      ? "bg-amber-400/20 text-amber-200 border-amber-400/50"
+                      : "bg-zinc-900 text-zinc-400 border-zinc-800 hover:text-zinc-200"
+                  }`}
+                >
+                  Sem escolha ({unassignedOriginCount})
+                </button>
+              )}
               <button
                 onClick={() => setOnlyRookies((v) => !v)}
                 className={`shrink-0 rounded-full px-4 py-2 text-xs font-semibold border transition ${
                   onlyRookies
                     ? "bg-emerald-500/20 text-emerald-300 border-emerald-500/40"
-                    : "bg-zinc-900 text-zinc-400 border-zinc-800"
+                    : "bg-zinc-900 text-zinc-400 border-zinc-800 hover:text-zinc-200"
                 }`}
               >
                 Apenas estreantes na 2026.2
@@ -680,7 +746,16 @@ export default function AdminPage() {
                       <th className="px-3 py-3 text-center">Perfil criado</th>
                       <th className="px-3 py-3 text-center">1ª Pelada</th>
                       <th className="px-3 py-3 text-center">Antes / 2026.2</th>
-                      {customEligCategories.map((cat) => (
+                      {hasOriginPair && casaCat && estrangeiroCat && (
+                        <th className="px-3 py-3 text-center">
+                          <div>Origem (Casa / Estrangeiro)</div>
+                          <div className="font-mono text-[10px] text-amber-400">
+                            INF: {(data.eligibility[casaCat.id] ?? []).length} • Est:{" "}
+                            {(data.eligibility[estrangeiroCat.id] ?? []).length}
+                          </div>
+                        </th>
+                      )}
+                      {otherCustomEligCategories.map((cat) => (
                         <th key={cat.id} className="px-3 py-3 text-center">
                           <div>{cat.name.replace("Melhor Atleta ", "")}</div>
                           <div className="font-mono text-[10px] text-amber-400">
@@ -691,55 +766,118 @@ export default function AdminPage() {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-zinc-800/60">
-                    {filteredPlayers.map((p) => (
-                      <tr key={p.player_id} className="hover:bg-zinc-900/40">
-                        <td className="px-4 py-3">
-                          <div className="flex items-center gap-2.5">
-                            <PlayerAvatar name={p.name} icon={p.icon} size="sm" />
-                            <div>
-                              <div className="font-semibold text-zinc-100">{p.name}</div>
-                              <div className="text-[11px] text-zinc-500">
-                                {p.goals}G • {p.assists}A • {p.season_sessions} peladas
+                    {filteredPlayers.map((p) => {
+                      const isCasa = casaCat
+                        ? (data.eligibility[casaCat.id] ?? []).includes(p.player_id)
+                        : false;
+                      const isEst = estrangeiroCat
+                        ? (data.eligibility[estrangeiroCat.id] ?? []).includes(p.player_id)
+                        : false;
+                      const origin: "none" | "casa" | "estrangeiro" = isCasa
+                        ? "casa"
+                        : isEst
+                        ? "estrangeiro"
+                        : "none";
+
+                      return (
+                        <tr key={p.player_id} className="hover:bg-zinc-900/40">
+                          <td className="px-4 py-3">
+                            <div className="flex items-center gap-2.5">
+                              <PlayerAvatar name={p.name} icon={p.icon} size="sm" />
+                              <div>
+                                <div className="font-semibold text-zinc-100">{p.name}</div>
+                                <div className="text-[11px] text-zinc-500">
+                                  {p.goals}G • {p.assists}A • {p.season_sessions} peladas
+                                </div>
                               </div>
                             </div>
-                          </div>
-                        </td>
-                        <td className="px-3 py-3 text-center font-mono text-xs text-zinc-400">
-                          {formatDateBr(p.created_at)}
-                        </td>
-                        <td className="px-3 py-3 text-center font-mono text-xs text-amber-200/80">
-                          {formatDateBr(p.first_session_date)}
-                        </td>
-                        <td className="px-3 py-3 text-center font-mono text-xs">
-                          {p.prior_games === 0 ? (
-                            <span className="rounded-full bg-emerald-500/15 border border-emerald-500/35 px-2 py-0.5 text-[10px] font-bold text-emerald-300">
-                              Estreante ({p.season_games}J)
-                            </span>
-                          ) : (
-                            <span className="text-zinc-400">
-                              {p.prior_games}J antes / {p.season_games}J agora
-                            </span>
-                          )}
-                        </td>
-                        {customEligCategories.map((cat) => {
-                          const isElig = (data.eligibility[cat.id] ?? []).includes(p.player_id);
-                          return (
-                            <td key={cat.id} className="px-3 py-3 text-center">
-                              <button
-                                onClick={() => toggleEligibility(cat.id, p.player_id, isElig)}
-                                className={`inline-flex h-8 w-8 items-center justify-center rounded-lg border transition ${
-                                  isElig
-                                    ? "bg-amber-400 text-zinc-950 border-amber-300 font-bold"
-                                    : "bg-zinc-950 text-zinc-600 border-zinc-800 hover:border-zinc-600"
-                                }`}
-                              >
-                                {isElig ? <Check className="h-4 w-4" /> : ""}
-                              </button>
+                          </td>
+                          <td className="px-3 py-3 text-center font-mono text-xs text-zinc-400">
+                            {formatDateBr(p.created_at)}
+                          </td>
+                          <td className="px-3 py-3 text-center font-mono text-xs text-amber-200/80">
+                            {formatDateBr(p.first_session_date)}
+                          </td>
+                          <td className="px-3 py-3 text-center font-mono text-xs">
+                            {p.prior_games === 0 ? (
+                              <span className="rounded-full bg-emerald-500/15 border border-emerald-500/35 px-2 py-0.5 text-[10px] font-bold text-emerald-300">
+                                Estreante ({p.season_games}J)
+                              </span>
+                            ) : (
+                              <span className="text-zinc-400">
+                                {p.prior_games}J antes / {p.season_games}J agora
+                              </span>
+                            )}
+                          </td>
+                          {hasOriginPair && (
+                            <td className="px-3 py-3 text-center">
+                              <div className="inline-flex rounded-lg border border-[#222e42] bg-[#0b1017] p-0.5">
+                                {[
+                                  { val: "none" as const, label: "Sem escolha" },
+                                  { val: "casa" as const, label: "INF/UFG" },
+                                  { val: "estrangeiro" as const, label: "Estrangeiro" },
+                                ].map((opt) => {
+                                  const active = origin === opt.val;
+                                  return (
+                                    <button
+                                      key={opt.val}
+                                      type="button"
+                                      onClick={() => setPlayerOrigin(p.player_id, opt.val)}
+                                      className={`rounded-md px-2.5 py-1 text-[11px] font-semibold transition ${
+                                        active
+                                          ? opt.val === "casa"
+                                            ? "bg-[#2563eb] text-white shadow-sm"
+                                            : opt.val === "estrangeiro"
+                                            ? "bg-amber-400 text-zinc-950 shadow-sm"
+                                            : "bg-[#1e2b40] text-zinc-200"
+                                          : "text-zinc-500 hover:text-zinc-200"
+                                      }`}
+                                    >
+                                      {opt.label}
+                                    </button>
+                                  );
+                                })}
+                              </div>
                             </td>
-                          );
-                        })}
+                          )}
+                          {otherCustomEligCategories.map((cat) => {
+                            const isElig = (data.eligibility[cat.id] ?? []).includes(
+                              p.player_id
+                            );
+                            return (
+                              <td key={cat.id} className="px-3 py-3 text-center">
+                                <button
+                                  onClick={() =>
+                                    toggleEligibility(cat.id, p.player_id, isElig)
+                                  }
+                                  className={`inline-flex h-8 w-8 items-center justify-center rounded-lg border transition ${
+                                    isElig
+                                      ? "bg-amber-400 text-zinc-950 border-amber-300 font-bold"
+                                      : "bg-zinc-950 text-zinc-600 border-zinc-800 hover:border-zinc-600"
+                                  }`}
+                                >
+                                  {isElig ? <Check className="h-4 w-4" /> : ""}
+                                </button>
+                              </td>
+                            );
+                          })}
+                        </tr>
+                      );
+                    })}
+                    {filteredPlayers.length === 0 && (
+                      <tr>
+                        <td
+                          colSpan={
+                            4 +
+                            (hasOriginPair ? 1 : 0) +
+                            otherCustomEligCategories.length
+                          }
+                          className="px-4 py-10 text-center text-xs text-zinc-500"
+                        >
+                          Nenhum atleta encontrado com esses filtros.
+                        </td>
                       </tr>
-                    ))}
+                    )}
                   </tbody>
                 </table>
               </div>

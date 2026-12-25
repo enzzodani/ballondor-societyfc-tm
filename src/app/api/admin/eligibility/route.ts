@@ -15,13 +15,27 @@ export async function POST(request: Request) {
       player_id?: string;
       eligible?: boolean;
       mutually_exclusive_category_id?: string;
+      remove_category_ids?: string[];
     };
 
-    if (!body.category_id || !body.player_id || typeof body.eligible !== "boolean") {
+    if (!body.player_id) {
       return NextResponse.json({ error: "Parâmetros inválidos." }, { status: 400 });
     }
 
     const db = await ensureDb();
+
+    if (Array.isArray(body.remove_category_ids) && body.remove_category_ids.length > 0) {
+      const stmts = body.remove_category_ids.map((cid) => ({
+        sql: "DELETE FROM eligible_players WHERE category_id = ? AND player_id = ?",
+        args: [cid, body.player_id!],
+      }));
+      await db.batch(stmts, "write");
+      return NextResponse.json({ ok: true });
+    }
+
+    if (!body.category_id || typeof body.eligible !== "boolean") {
+      return NextResponse.json({ error: "Parâmetros inválidos." }, { status: 400 });
+    }
 
     if (body.eligible) {
       const stmts = [
