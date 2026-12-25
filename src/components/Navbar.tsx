@@ -2,12 +2,12 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { BarChart3, Shield, Trophy, Vote } from "lucide-react";
+import { BarChart3, ExternalLink, Shield, Trophy } from "lucide-react";
+import { APPFUT_PUBLIC_URL } from "@/components/StatsExplorer";
 
 const LINKS = [
   { href: "/", label: "Início", icon: Trophy },
   { href: "/stats", label: "Stats 2026.2", icon: BarChart3 },
-  { href: "/votar", label: "Votar", icon: Vote },
   { href: "/admin", label: "Admin", icon: Shield },
 ];
 
@@ -60,6 +60,15 @@ export function Navbar() {
               </Link>
             );
           })}
+          <a
+            href={APPFUT_PUBLIC_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="hidden md:inline-flex items-center gap-1 rounded-lg border border-[#222e42] bg-[#182232] px-3 py-1.5 text-xs font-medium text-[#60a5fa] hover:text-white hover:border-[#3b82f6]/50 transition"
+          >
+            App-fut
+            <ExternalLink className="h-3.5 w-3.5" />
+          </a>
         </nav>
       </div>
     </header>

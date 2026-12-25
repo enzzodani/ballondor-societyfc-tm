@@ -213,8 +213,8 @@ export default function AdminPage() {
 
   const copyWhatsAppInvite = async (voter: Voter) => {
     const origin = typeof window !== "undefined" ? window.location.origin : "";
-    const url = `${origin}/votar?code=${voter.access_code}`;
-    const msg = `Fala ${voter.player_name}! 🏆\n\nA votação do *${data?.edition.title ?? "Ballon d'Or 2026.2"}* está aberta!\n\nAcesse: ${url}\nSeu código pessoal: *${voter.access_code}*\n\nVocê pode editar seu voto até o fim do prazo. Os resultados são secretos até a cerimônia!`;
+    const url = `${origin}/?code=${voter.access_code}#votar`;
+    const msg = `Fala ${voter.player_name}! 🏆\n\nA votação do *${data?.edition.title ?? "Ballon d'Or 2026.2"}* está aberta!\n\nAcesse: ${url}\nSeu código pessoal: *${voter.access_code}*\n\nVocê pode consultar as estatísticas na mesma tela e editar seu voto até o fim do prazo. Os resultados são secretos até a cerimônia!`;
     await navigator.clipboard.writeText(msg);
     setCopiedId(voter.id);
     setTimeout(() => setCopiedId((c) => (c === voter.id ? null : c)), 2000);
